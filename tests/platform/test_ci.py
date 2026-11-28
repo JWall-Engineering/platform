@@ -23,7 +23,9 @@ CI_GROUP = (
     "${{ github.event.action == 'edited' && 'edited' || 'code' }}"
 )
 
-_CALL = re.compile(r"^\s*-?\s*uses: Jaws-Platform/jaws/\.github/workflows/[^@/]+@\S+\s*$")
+_CALL = re.compile(
+    r"^\s*-?\s*uses: Jaws-Platform/jaws/\.github/workflows/[^@/]+@\S+\s*$", re.IGNORECASE
+)
 
 
 def _tests_steps() -> list[dict[str, Any]]:
@@ -45,10 +47,10 @@ def test_the_tests_run_on_the_release_the_dockerfile_pins() -> None:
         "path": ".jaws-tool",
         "persist-credentials": False,
     }
-    for path in sorted(WORKFLOWS.glob("*.yml")):
+    for path in sorted([*WORKFLOWS.glob("*.yml"), *WORKFLOWS.glob("*.yaml")]):
         for line in path.read_text().splitlines():
             code = line.split("#", 1)[0]
-            if "Jaws-Platform/jaws" not in code:
+            if "jaws-platform/jaws" not in code.casefold():
                 continue
             is_call = bool(_CALL.match(code))
             is_checkout = code.strip() == "repository: Jaws-Platform/jaws"
@@ -101,7 +103,8 @@ def test_an_edit_never_runs_or_cancels_the_platform_s_checks() -> None:
     checks and plans."""
     document = workflow(WORKFLOWS / "ci.yml")
     assert document["jobs"]["platform"].get("if") == "github.event.action != 'edited'"
-    assert document["concurrency"] == {"group": CI_GROUP, "cancel-in-progress": True}
+    # From plan 07 its plans take the platform's state locks, and a cancelled plan leaves its lock.
+    assert document["concurrency"] == {"group": CI_GROUP, "cancel-in-progress": False}
 
 
 def test_every_ci_job_is_a_required_check() -> None:
@@ -138,3 +141,77 @@ def test_the_live_tag_is_protected_like_the_live_branch() -> None:
         pytest.fail("the live-tag ruleset has a bypass actor", pytrace=False)
     if '.name == "live-tag"' not in script:
         pytest.fail("the script doesn't find the live-tag ruleset by name", pytrace=False)
+
+
+def _cancelling_holders(document: dict[str, Any]) -> list[str]:
+    """The workflow and the jobs whose `concurrency` can cancel a run in progress: any
+    `cancel-in-progress` but an absent one or `false`. An expression may evaluate to true."""
+    holders = {"the workflow": document, **(document.get("jobs") or {})}
+    return [
+        str(holder)
+        for holder, node in holders.items()
+        if isinstance(node, dict)
+        and isinstance(node.get("concurrency"), dict)
+        and node["concurrency"].get("cancel-in-progress", False) is not False
+    ]
+
+
+def test_no_workflow_cancels_a_run_in_progress() -> None:
+    """A run cancelled mid-plan leaves its Terraform state lock behind (ruling 20)."""
+    for path in sorted([*WORKFLOWS.glob("*.yml"), *WORKFLOWS.glob("*.yaml")]):
+        if cancelling := _cancelling_holders(workflow(path)):
+            pytest.fail(
+                f"{path.name} cancels a run in progress: {', '.join(cancelling)}", pytrace=False
+            )
+
+
+def test_the_check_for_cancelling_fails_on_planted_workflows() -> None:
+    planted: dict[str, dict[str, Any]] = {
+        "top": {"concurrency": {"group": "g", "cancel-in-progress": True}},
+        "job": {"jobs": {"one": {"concurrency": {"group": "g", "cancel-in-progress": "${{ x }}"}}}},
+        "string": {"concurrency": "g"},
+        "off": {"concurrency": {"group": "g", "cancel-in-progress": False}},
+        "none": {"concurrency": {"group": "g"}, "jobs": {"one": {}}},
+    }
+    found = {name: _cancelling_holders(document) for name, document in planted.items()}
+    expected = {"top": ["the workflow"], "job": ["one"], "string": [], "off": [], "none": []}
+    if found != expected:
+        pytest.fail(f"the check found {found}, not {expected}", pytrace=False)
+
+
+def _tflint_versions(document: dict[str, Any]) -> list[str]:
+    """The `tflint_version` of each `setup-tflint` step, in the jobs of a workflow."""
+    return [
+        str(step.get("with", {}).get("tflint_version"))
+        for job in (document.get("jobs") or {}).values()
+        for step in job.get("steps") or []
+        if str(step.get("uses", "")).startswith("terraform-linters/setup-tflint@")
+    ]
+
+
+def _tflint_pin_problem(versions: list[str]) -> str | None:
+    """Why `versions` aren't one exact release, `vX.Y.Z`, installed twice, or None."""
+    if len(versions) != 2:
+        return f"tflint is installed {len(versions)} times, not twice"
+    if len(set(versions)) != 1 or not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", versions[0]):
+        return "the tflint_versions aren't one exact release, vX.Y.Z"
+    return None
+
+
+def test_tflint_is_pinned_to_one_release() -> None:
+    """Both owner jobs install one exact release, never `latest`: a new tflint can't fail a
+    pull request that changed nothing."""
+    if problem := _tflint_pin_problem(_tflint_versions(workflow(WORKFLOWS / "ci.yml"))):
+        pytest.fail(f"ci.yml: {problem}", pytrace=False)
+
+
+def test_the_check_of_the_tflint_pin_fails_on_planted_versions() -> None:
+    steps = [{"uses": "terraform-linters/setup-tflint@v6", "with": {"tflint_version": "v1.2.3"}}]
+    if _tflint_versions({"jobs": {"one": {"steps": steps}}}) != ["v1.2.3"]:
+        pytest.fail("the check doesn't read a step's version", pytrace=False)
+    one = "v0.1.0"
+    refused = [["latest", "latest"], [one], [one, one, one], [one, "v0.1.1"], ["v0.1", "v0.1"]]
+    if accepted := [versions for versions in refused if _tflint_pin_problem(versions) is None]:
+        pytest.fail(f"the check accepts {accepted}", pytrace=False)
+    if _tflint_pin_problem([one, one]) is not None:
+        pytest.fail("the check refuses one exact release", pytrace=False)

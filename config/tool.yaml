@@ -13,6 +13,13 @@ context:
   # the tool's, never a project file's.
   managed_by: JAWS
 
+# JWall Engineering's brand: the header of every comment, and the first word of the
+# site checks' names (config/README.md, "The brand").
+brand:
+  name: JWall Engineering
+  mark: https://raw.githubusercontent.com/JWall-Engineering/jwall-engineering-branding/main/assets/logo/jwall-engineering-logo.png
+  check_prefix: jwall
+
 # The jaws CLI's own image repository, in the primary account.
 ecr:
   repository: jaws-cli

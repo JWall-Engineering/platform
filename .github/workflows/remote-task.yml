@@ -1,0 +1,116 @@
+name: Remote task
+
+# A task-runner project's task: Jaws's remote-task.yml, at the Dockerfile's tag,
+# run as the platform. It runs one script on a fresh, dedicated EC2 instance, as
+# the project's task role, streams the script's output into the job's log,
+# copies what it wrote to $OUT_DIR back as an artifact, terminates the instance
+# on every exit path, and exits with the script's code. Its outputs say how the
+# task ended.
+#
+# A bot or research project calls it from a pull request, a push, a dispatch or
+# a schedule; a fork's pull request is refused:
+#
+#   uses: JWall-Engineering/platform/.github/workflows/remote-task.yml@live
+#   with:
+#     project: example-bot
+#     script: scripts/benchmark.sh
+#     args: '["--games", "2000"]'
+#     artifact: benchmark-results   # also the task's ID: keep it distinct per matrix leg
+#
+# The platform's identity is literal: a project's run can read neither the
+# hub's variables nor its configuration. The hub's CI holds each literal to the
+# configuration (`jaws platform check`).
+
+on:
+  workflow_call:
+    inputs:
+      project:
+        description: The project name in jaws.yaml. The task role is derived from it.
+        required: true
+        type: string
+      script:
+        description: The task script, relative to the repository root. It runs with bash, in the repository root, with OUT_DIR set.
+        required: true
+        type: string
+      args:
+        description: Arguments for the script, as a JSON array of strings.
+        required: false
+        type: string
+        default: "[]"
+      profile:
+        description: The task profile, cpu or one of the project's task-runner.profiles (e.g. gpu). It picks the launch template, instance types, market and vCPU budget.
+        required: false
+        type: string
+        default: cpu
+      instance-type:
+        description: One of the profile's instance_types; empty for its default_instance_type.
+        required: false
+        type: string
+        default: ""
+      market:
+        description: spot or on-demand; empty for the profile's market. Spot falls back to on demand at launch only.
+        required: false
+        type: string
+        default: ""
+      max-hours:
+        description: Hard limit in hours; 0 for the profile's max_hours. GitHub stops the job after 6 hours either way.
+        required: false
+        type: number
+        default: 0
+      task-id:
+        description: Names this task within the run (tags, results prefix, cleanup); empty for the artifact name, which matrix legs already keep distinct.
+        required: false
+        type: string
+        default: ""
+      artifact:
+        description: Name of the artifact the task's outputs are uploaded as.
+        required: false
+        type: string
+        default: task-output
+      artifact-path:
+        description: Where the task's outputs are copied on the runner.
+        required: false
+        type: string
+        default: out
+      debug:
+        description: Console log at debug level.
+        required: false
+        type: boolean
+        default: false
+      campaign:
+        description: The campaign this run belongs to, lowercase letters, digits and - (at most 63), such as datagen-2026-12. It tags the instance and volume Campaign and goes in the run's records; empty for none.
+        required: false
+        type: string
+        default: ""
+    outputs:
+      outcome:
+        description: passed, failed, interrupted (spot reclaimed the instance; no result, re-run), no-capacity (neither spot nor on-demand had room) or no-price (the cost ceiling could not be checked).
+        value: ${{ jobs.task.outputs.outcome }}
+      interrupted-at:
+        description: When spot reclaimed the instance, if it did.
+        value: ${{ jobs.task.outputs.interrupted-at }}
+
+permissions: {}
+
+jobs:
+  task:
+    permissions:
+      contents: read
+      id-token: write # the task role, through OIDC
+    uses: Jaws-Platform/jaws/.github/workflows/remote-task.yml@v0.82.0
+    with:
+      platform-image: jaws-platform
+      account-id: "570327089884"
+      name-root: jaws
+      project: ${{ inputs.project }}
+      script: ${{ inputs.script }}
+      args: ${{ inputs.args }}
+      profile: ${{ inputs.profile }}
+      instance-type: ${{ inputs.instance-type }}
+      market: ${{ inputs.market }}
+      max-hours: ${{ inputs.max-hours }}
+      task-id: ${{ inputs.task-id }}
+      artifact: ${{ inputs.artifact }}
+      artifact-path: ${{ inputs.artifact-path }}
+      debug: ${{ inputs.debug }}
+      campaign: ${{ inputs.campaign }}

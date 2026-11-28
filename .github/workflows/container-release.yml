@@ -1,0 +1,61 @@
+name: Container release
+
+# A bot's release: Jaws's container-release.yml, at the Dockerfile's tag, run
+# as the platform. It builds the bot's image from the release's verified Linux
+# asset, smoke-tests it, pushes it to ECR under the release tag, and rolls the
+# bot to it, as the project's release role. The bot finishes the game in
+# progress first, so the job can wait that long. Re-running a release is
+# harmless.
+#
+# A bot repository calls it when it publishes a release:
+#
+#   on:
+#     release:
+#       types: [published]
+#   ...
+#   uses: JWall-Engineering/platform/.github/workflows/container-release.yml@live
+#   with:
+#     project: example-bot
+#
+# Jaws's workflow holds the concurrency group container-release-<project>, so
+# this holds none: a caller that held it too would wait on itself.
+#
+# The platform's identity is literal: a project's run can read neither the
+# hub's variables nor its configuration. The hub's CI holds each literal to the
+# configuration (`jaws platform check`).
+
+on:
+  workflow_call:
+    inputs:
+      project:
+        description: The project name in jaws.yaml. The release role is derived from it.
+        required: true
+        type: string
+      version:
+        description: >-
+          Release tag to ship; defaults to the published release's tag. A pinned bot
+          ships its pin, and refuses any other version.
+        required: false
+        type: string
+        default: ""
+      debug:
+        description: Console log at debug level.
+        required: false
+        type: boolean
+        default: false
+
+permissions: {}
+
+jobs:
+  release:
+    permissions:
+      contents: read
+      id-token: write # the release role, through OIDC
+    uses: Jaws-Platform/jaws/.github/workflows/container-release.yml@v0.82.0
+    with:
+      platform-image: jaws-platform
+      account-id: "570327089884"
+      name-root: jaws
+      project: ${{ inputs.project }}
+      version: ${{ inputs.version }}
+      debug: ${{ inputs.debug }}

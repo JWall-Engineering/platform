@@ -124,3 +124,88 @@ jobs:
           uv run --project .jaws-tool --locked ruff format --check tests
           uv run --project .jaws-tool --locked ruff check tests
           uv run --project .jaws-tool --locked pytest
+
+  # The owner's folders (owner/README.md): jaws's owner-access-stack and
+  # billing-export-stack jobs, moved with them. tests/platform/test_owner_folders.py
+  # fails any other job that names them, and either of these if it gains a
+  # permission, a secret, credentials, or a plan, apply or destroy.
+  owner-access:
+    # The owner's Identity Center access (owner/owner-access/). Validated, linted
+    # and tested against a mocked provider here; never planned or applied by CI,
+    # by design: no CI role may read Identity Center or this root's state.
+    name: owner-access
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    # jaws's workflow-level env, which its job ran under.
+    env:
+      TF_IN_AUTOMATION: "true"
+      TF_INPUT: "0"
+      AWS_REGION: us-east-1
+    defaults:
+      run:
+        working-directory: owner/owner-access
+    steps:
+      - uses: actions/checkout@v7
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: "~1.14"
+      - name: terraform init (no backend)
+        uses: ./.github/actions/terraform-init
+        with:
+          args: -backend=false
+          working-directory: owner/owner-access
+      - name: terraform validate
+        run: terraform validate -no-color
+      - name: terraform test (mock provider, no AWS credentials)
+        run: terraform test -no-color
+      - uses: terraform-linters/setup-tflint@v6
+        with:
+          tflint_version: latest
+      - name: tflint
+        env:
+          GITHUB_TOKEN: ${{ github.token }} # plugin downloads hit the unauthenticated API limit on shared runners
+        run: |
+          tflint --init --config "$GITHUB_WORKSPACE/.tflint.hcl"
+          tflint --config "$GITHUB_WORKSPACE/.tflint.hcl"
+
+  billing-export:
+    # The organization's AWS billing export (owner/billing-export/), the owner's
+    # root in the management account. Validated, linted and tested against a
+    # mocked provider here; never planned or applied by CI, by design: no CI role
+    # may reach the management account or this root's state.
+    name: billing-export
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    # jaws's workflow-level env, which its job ran under.
+    env:
+      TF_IN_AUTOMATION: "true"
+      TF_INPUT: "0"
+      AWS_REGION: us-east-1
+    defaults:
+      run:
+        working-directory: owner/billing-export
+    steps:
+      - uses: actions/checkout@v7
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: "~1.14"
+      - name: terraform init (no backend)
+        uses: ./.github/actions/terraform-init
+        with:
+          args: -backend=false
+          working-directory: owner/billing-export
+      - name: terraform validate
+        run: terraform validate -no-color
+      - name: terraform test (mock provider, no AWS credentials)
+        run: terraform test -no-color
+      - uses: terraform-linters/setup-tflint@v6
+        with:
+          tflint_version: latest
+      - name: tflint
+        env:
+          GITHUB_TOKEN: ${{ github.token }} # plugin downloads hit the unauthenticated API limit on shared runners
+        run: |
+          tflint --init --config "$GITHUB_WORKSPACE/.tflint.hcl"
+          tflint --config "$GITHUB_WORKSPACE/.tflint.hcl"

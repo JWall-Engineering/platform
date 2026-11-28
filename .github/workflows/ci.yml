@@ -5,9 +5,11 @@ on:
     # `edited` re-runs the title check when the title changes.
     types: [opened, synchronize, reopened, edited]
 
-# One run per pull request; a new push cancels the previous run.
+# One run per pull request and kind of event: a new push cancels the previous
+# push's run, and an edit only the previous edit's, so an edit never cancels a
+# code run's checks and plans.
 concurrency:
-  group: ci-${{ github.event.pull_request.number }}
+  group: ci-${{ github.event.pull_request.number }}-${{ github.event.action == 'edited' && 'edited' || 'code' }}
   cancel-in-progress: true
 
 permissions: {}
@@ -209,3 +211,23 @@ jobs:
         run: |
           tflint --init --config "$GITHUB_WORKSPACE/.tflint.hcl"
           tflint --config "$GITHUB_WORKSPACE/.tflint.hcl"
+
+  # Jaws's platform-ci.yml, at the Dockerfile's tag: it builds the pull request's
+  # image, the candidate, and runs `jaws platform check` in it, then plans every
+  # stack and project with it. Its checks read `platform / <job name>`, and
+  # `platform / Platform check` is required. Until plan 07's enabling release,
+  # `platform / Terraform plan` and `platform / Data access plan` fail at their
+  # credentials, and aren't required. An edit changes only the title or the
+  # body, so it skips them all.
+  platform:
+    if: github.event.action != 'edited'
+    permissions:
+      contents: read
+      id-token: write # the plan roles, through OIDC
+      pull-requests: write # the plan comments
+    uses: Jaws-Platform/jaws/.github/workflows/platform-ci.yml@v0.82.0
+    with:
+      # The comments App, which posts the plan comments. Its client ID isn't secret.
+      app-client-id: Iv23lipt0V4F8n622CVS
+    secrets:
+      app-private-key: ${{ secrets.COMMENTS_APP_PRIVATE_KEY }}

@@ -16,7 +16,8 @@ from tests.platform.test_config_layout import _error_quotes, _failure
 
 #: The checks of ci.yml's `platform` job, which calls Jaws's platform-ci.yml, that the
 #: required list holds besides ci.yml's own jobs: the check and the two plans that never skip
-#: (ruling 16). `Monitoring plan` stays unrequired, since it skips green when it can't assume its role.
+#: (ruling 16). `Monitoring plan` stays unrequired, since it skips green when it can't assume
+#: its role.
 REQUIRED_PLATFORM_CHECKS = [
     "platform / Platform check",
     "platform / Terraform plan",

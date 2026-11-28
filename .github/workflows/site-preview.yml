@@ -1,0 +1,56 @@
+name: Site preview
+
+# A site's pull request preview: Jaws's site-preview.yml, at the Dockerfile's
+# tag, run as the platform. It publishes the built site to previews/pr-<n>/ as
+# the preview role on open, synchronize and reopen, removes it on close, and
+# posts the preview's sticky comment, as the comments App.
+#
+# A site builds itself and uploads the build as an artifact first, then calls it
+# with that artifact's name, passing the comments App's key by name:
+#
+#   uses: JWall-Engineering/platform/.github/workflows/site-preview.yml@live
+#   with:
+#     artifact: site
+#   secrets:
+#     app-private-key: ${{ secrets.COMMENTS_APP_PRIVATE_KEY }}
+#
+# The platform's identity and the App's client ID are literals: a project's run
+# can read neither the hub's variables nor its configuration. The hub's CI holds
+# each identity literal to the configuration (`jaws platform check`).
+
+on:
+  workflow_call:
+    inputs:
+      artifact:
+        description: Name of the uploaded artifact that holds the built site.
+        required: true
+        type: string
+      debug:
+        description: Console log at debug level.
+        required: false
+        type: boolean
+        default: false
+    secrets:
+      app-private-key:
+        description: Private key of the platform's comments App, the site's secrets.COMMENTS_APP_PRIVATE_KEY. Without it, the comment posts as github-actions.
+        required: false
+
+permissions: {}
+
+jobs:
+  preview:
+    permissions:
+      contents: read
+      id-token: write # the preview role, through OIDC
+      pull-requests: write # the sticky preview comment
+    uses: Jaws-Platform/jaws/.github/workflows/site-preview.yml@v0.82.0
+    with:
+      platform-image: jaws-platform
+      account-id: "570327089884"
+      name-root: jaws
+      check-prefix: jwall
+      app-client-id: Iv23lipt0V4F8n622CVS
+      artifact: ${{ inputs.artifact }}
+      debug: ${{ inputs.debug }}
+    secrets:
+      app-private-key: ${{ secrets.app-private-key }}

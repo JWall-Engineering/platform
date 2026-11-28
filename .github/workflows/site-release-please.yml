@@ -1,0 +1,58 @@
+name: Site release please
+
+# A site's Release Please: Jaws's site-release-please.yml, at the Dockerfile's
+# tag. It runs Release Please with the release bot's App token, and reports
+# whether this run created a release, and its tag, so the site's release
+# workflow can decide whether to deploy, and what. It reaches no AWS, so it
+# takes no platform identity.
+#
+# A site passes both secrets by name, as this passes them on to Jaws's:
+# `secrets: inherit` stops at an organization's edge.
+#
+#   uses: JWall-Engineering/platform/.github/workflows/site-release-please.yml@live
+#   secrets:
+#     RELEASE_BOT_CLIENT_ID: ${{ secrets.RELEASE_BOT_CLIENT_ID }}
+#     RELEASE_BOT_PRIVATE_KEY: ${{ secrets.RELEASE_BOT_PRIVATE_KEY }}
+
+on:
+  workflow_call:
+    inputs:
+      config-file:
+        description: Release Please's config file, relative to the site's root.
+        required: false
+        type: string
+        default: release-please-config.json
+      manifest-file:
+        description: Release Please's manifest file, relative to the site's root.
+        required: false
+        type: string
+        default: .release-please-manifest.json
+    secrets:
+      RELEASE_BOT_CLIENT_ID:
+        description: Client ID of the release bot's App, which authors the release pull requests.
+        required: true
+      RELEASE_BOT_PRIVATE_KEY:
+        description: Private key of the release bot's App.
+        required: true
+    outputs:
+      release_created:
+        description: "'true' when this run created a release."
+        value: ${{ jobs.release-please.outputs.release_created }}
+      tag:
+        description: The created release's tag, for example v1.4.0.
+        value: ${{ jobs.release-please.outputs.tag }}
+
+permissions: {}
+
+jobs:
+  release-please:
+    permissions:
+      contents: write # the release, its tag and the changelog
+      pull-requests: write # the release pull request
+    uses: Jaws-Platform/jaws/.github/workflows/site-release-please.yml@v0.82.0
+    with:
+      config-file: ${{ inputs.config-file }}
+      manifest-file: ${{ inputs.manifest-file }}
+    secrets:
+      RELEASE_BOT_CLIENT_ID: ${{ secrets.RELEASE_BOT_CLIENT_ID }}
+      RELEASE_BOT_PRIVATE_KEY: ${{ secrets.RELEASE_BOT_PRIVATE_KEY }}

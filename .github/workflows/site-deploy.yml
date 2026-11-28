@@ -1,0 +1,59 @@
+name: Site deploy
+
+# A site's release: Jaws's site-deploy.yml, at the Dockerfile's tag, run as the
+# platform. In the site's own `prod` environment, it applies the site's
+# infrastructure as its apply role and publishes the site built at a release
+# tag: sync to prod/, then invalidate CloudFront.
+#
+# A site builds itself at the tag and uploads the build as an artifact first,
+# then calls it with that artifact's name and the tag, which its release-please
+# job reads from site-release-please.yml's outputs:
+#
+#   uses: JWall-Engineering/platform/.github/workflows/site-deploy.yml@live
+#   with:
+#     artifact: site
+#     tag: ${{ needs.release-please.outputs.tag }}
+#
+# The platform's identity is literal: a project's run can read neither the
+# hub's variables nor its configuration. The hub's CI holds each literal to the
+# configuration (`jaws platform check`).
+
+on:
+  workflow_call:
+    inputs:
+      artifact:
+        description: Name of the uploaded artifact that holds the site built at the tag.
+        required: true
+        type: string
+      tag:
+        description: The release tag to deploy, for example v1.4.0.
+        required: true
+        type: string
+      site-url:
+        description: The production URL, shown on the environment.
+        required: false
+        type: string
+        default: ""
+      debug:
+        description: Console log at debug level.
+        required: false
+        type: boolean
+        default: false
+
+permissions: {}
+
+jobs:
+  deploy:
+    permissions:
+      contents: read
+      id-token: write # the apply role, through OIDC
+    uses: Jaws-Platform/jaws/.github/workflows/site-deploy.yml@v0.82.0
+    with:
+      platform-image: jaws-platform
+      account-id: "570327089884"
+      name-root: jaws
+      check-prefix: jwall
+      artifact: ${{ inputs.artifact }}
+      tag: ${{ inputs.tag }}
+      site-url: ${{ inputs.site-url }}
+      debug: ${{ inputs.debug }}

@@ -11,7 +11,6 @@ from urllib.parse import urlparse
 
 import pytest
 import yaml
-from jaws.errors import ConfigError
 from jaws.platform import FROM_PATTERN
 from jaws.settings import Settings, load_document, load_settings
 
@@ -95,12 +94,14 @@ def jaws_workflow(name: str) -> dict[str, Any]:
 def platform_settings(path: Path = PLATFORM_CONFIG_DIR) -> Settings:
     """The configuration as the pinned release loads it, or a failure that names no value.
 
-    The failure is raised after the `except`, not in it: raised in it, it would chain the
-    `ConfigError`, and pytest prints a chained error, values included.
+    It catches any error, not only a `ConfigError`: an error of another class prints the
+    frame that raised it, whose arguments are the configuration. The failure is raised
+    after the `except`, not in it: raised in it, it would chain the error, and pytest
+    prints a chained error, values included.
     """
     try:
         return load_settings(path, environ={})
-    except ConfigError:
+    except Exception:
         pass
     pytest.fail(NOT_LOADED, pytrace=False)
 

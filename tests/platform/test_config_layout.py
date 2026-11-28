@@ -32,13 +32,36 @@ SECTION_FILES = {
 }
 
 
+def _layout_problems(directory: Path) -> list[str]:
+    """How the files under `directory` differ from SECTION_FILES. Only its sections are
+    named. Any other key is counted, since it can be an owner value: a project key a
+    one-indent slip dedents to the top level, say."""
+    found: dict[object, list[str]] = {}
+    for path in sorted(directory.glob("*.yaml")):
+        for section in platform_document(path):
+            found.setdefault(section, []).append(path.name)
+    problems = [
+        f"{section} belongs in {file} only" if section in found else f"no file holds {section}"
+        for section, file in SECTION_FILES.items()
+        if found.get(section) != [file]
+    ]
+    if unknown := len(set(found) - set(SECTION_FILES)):
+        problems.append(f"{unknown} sections SECTION_FILES lacks")
+    return problems
+
+
 def test_every_section_is_in_its_file() -> None:
-    found = {
-        section: path.name
-        for path in sorted(PLATFORM_CONFIG_DIR.glob("*.yaml"))
-        for section in platform_document(path)
-    }
-    assert found == SECTION_FILES
+    if problems := _layout_problems(PLATFORM_CONFIG_DIR):
+        pytest.fail(f"config/'s layout: {'; '.join(problems)}", pytrace=False)
+
+
+def test_a_key_outside_section_files_is_counted_never_named(tmp_path: Path) -> None:
+    (tmp_path / "tool.yaml").write_text("context: {}\nan-owner-key: {}\n")
+    problems = _layout_problems(tmp_path)
+    if any("an-owner-key" in problem for problem in problems):
+        pytest.fail("the layout check names a key SECTION_FILES lacks", pytrace=False)
+    if "1 sections SECTION_FILES lacks" not in problems:
+        pytest.fail("the layout check doesn't count the key SECTION_FILES lacks", pytrace=False)
 
 
 def test_the_owner_s_configuration_loads() -> None:

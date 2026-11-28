@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.1](https://github.com/JWall-Engineering/platform/compare/v0.2.0...v0.2.1) (2026-11-28)
+
+
+### Bug Fixes
+
+* **repo:** fix plan 06's final review findings ([#12](https://github.com/JWall-Engineering/platform/issues/12)) ([9eb4497](https://github.com/JWall-Engineering/platform/commit/9eb4497be2070a0c9a56ad9a6b6d2965b9490660))
+
 ## [0.2.0](https://github.com/JWall-Engineering/platform/compare/v0.1.0...v0.2.0) (2026-11-28)
 
 

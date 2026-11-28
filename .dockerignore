@@ -1,0 +1,5 @@
+# Only the configuration and the datasets enter the build: neither owner/ nor the tests
+# ever reach the image.
+*
+!config
+!datasets

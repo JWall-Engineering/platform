@@ -24,7 +24,7 @@ Closes #
 
 <!-- The commands you ran and what they showed, screenshots, or "CI only". -->
 
-`platform / Terraform plan` and `platform / Data access plan` are expected red until plan 07's enabling release: they fail at their credentials, and aren't required.
+`platform / Terraform plan` and `platform / Data access plan` are expected red on every pull request but Dependabot's until plan 07's enabling release: they fail at their credentials, and aren't required.
 
 ## Checklist
 

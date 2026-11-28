@@ -28,7 +28,7 @@ the export fails without it.
 ```sh
 aws sso login --profile jwall-admin
 export AWS_PROFILE=jwall-admin
-cd billing-export
+cd owner/billing-export
 terraform init -backend-config=backend/prod.hcl
 terraform plan -out=tfplan     # one export to add: jaws-focus-daily
 terraform apply tfplan

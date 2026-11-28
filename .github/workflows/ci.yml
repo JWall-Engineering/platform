@@ -5,12 +5,13 @@ on:
     # `edited` re-runs the title check when the title changes.
     types: [opened, synchronize, reopened, edited]
 
-# One run per pull request and kind of event: a new push cancels the previous
-# push's run, and an edit only the previous edit's, so an edit never cancels a
-# code run's checks and plans.
+# One run per pull request and kind of event, so an edit never waits on a code
+# run's checks and plans. A run is never cancelled in progress: from plan 07 its
+# plans take the platform's state locks, and a plan cancelled mid-run leaves its
+# lock behind (ruling 20).
 concurrency:
   group: ci-${{ github.event.pull_request.number }}-${{ github.event.action == 'edited' && 'edited' || 'code' }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions: {}
 
@@ -163,7 +164,7 @@ jobs:
         run: terraform test -no-color
       - uses: terraform-linters/setup-tflint@v6
         with:
-          tflint_version: latest
+          tflint_version: v0.66.0
       - name: tflint
         env:
           GITHUB_TOKEN: ${{ github.token }} # plugin downloads hit the unauthenticated API limit on shared runners
@@ -204,7 +205,7 @@ jobs:
         run: terraform test -no-color
       - uses: terraform-linters/setup-tflint@v6
         with:
-          tflint_version: latest
+          tflint_version: v0.66.0
       - name: tflint
         env:
           GITHUB_TOKEN: ${{ github.token }} # plugin downloads hit the unauthenticated API limit on shared runners

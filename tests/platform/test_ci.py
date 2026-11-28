@@ -101,7 +101,7 @@ def test_an_edit_never_runs_or_cancels_the_platform_s_checks() -> None:
     checks and plans."""
     document = workflow(WORKFLOWS / "ci.yml")
     assert document["jobs"]["platform"].get("if") == "github.event.action != 'edited'"
-    assert document["concurrency"] == {"group": CI_GROUP, "cancel-in-progress": True}
+    assert document["concurrency"] == {"group": CI_GROUP, "cancel-in-progress": False}
 
 
 def test_every_ci_job_is_a_required_check() -> None:

@@ -23,6 +23,7 @@ from jaws.settings import Settings
 
 from tests.conftest import (
     COMMENTS_APP_CLIENT_ID,
+    REPO_ROOT,
     UPGRADES_APP_CLIENT_ID,
     WORKFLOWS,
     jaws_workflow,
@@ -32,6 +33,7 @@ from tests.conftest import (
     platform_settings,
     workflow,
 )
+from tests.platform.test_ci import REQUIRED_PLATFORM_CHECKS
 
 PROJECT_FACING = (
     "site-plan",
@@ -77,8 +79,11 @@ HUB_CALLERS = (
 #: The release's concurrency group: its jobs hold it, so no workflow of the hub may.
 RELEASE_GROUP = "platform-release"
 
-#: A job's `uses` when it calls a Jaws workflow: the file, then the ref.
-_JAWS_CALL = re.compile(r"^Jaws-Platform/jaws/\.github/workflows/([^@/]+)@(.+)$")
+#: How Jaws's own callers spell a call of its workflows.
+JAWS_SPELLING = "Jaws-Platform/jaws/.github/workflows/"
+#: A job's `uses` when it calls a Jaws workflow, in any case: the file, then the ref. GitHub
+#: reads the owner and the repository without case, so a miscased call is still a call.
+_JAWS_CALL = re.compile(r"^Jaws-Platform/jaws/\.github/workflows/([^@/]+)@(.+)$", re.IGNORECASE)
 #: Permission levels, lowest first: `write` outranks `read`.
 _LEVELS = ("none", "read", "write")
 
@@ -171,12 +176,79 @@ def _unmasked_accounts(workflows: Path) -> list[str]:
     holds_account = re.compile(r"(?<![0-9A-Za-z])[0-9]{12}(?![0-9A-Za-z])")
     rendered = re.compile(r'^ *account-id: "[0-9]{12}"$')
     found = []
-    for path in sorted(workflows.glob("*.yml")):
+    for path in _hub_workflows(workflows):
         lines = path.read_text().splitlines()
         count = sum(1 for line in lines if holds_account.search(line) and not rendered.match(line))
         if count:
             found.append(f"{path.name}: {count}")
     return found
+
+
+def _misspelled_calls(workflows: Path) -> list[str]:
+    """Each job that calls a Jaws workflow, but not spelled as Jaws spells it, as
+    `file: job id`."""
+    __tracebackhide__ = True
+    return [
+        f"{path.name}: {job_id}"
+        for path in _hub_workflows(workflows)
+        for job_id, job, _, _ in _jaws_calls(workflow(path))
+        if not str(job["uses"]).startswith(JAWS_SPELLING)
+    ]
+
+
+def _actions_naming_jaws(actions: Path) -> list[str]:
+    """Each file under `.github/actions/` that names Jaws's repository, in any case: a call
+    there would escape the pin checks, which read the workflows alone."""
+    __tracebackhide__ = True
+    files = sorted(actions.rglob("*")) if actions.is_dir() else []
+    return [
+        str(path.relative_to(actions))
+        for path in files
+        if path.is_file() and "jaws-platform/jaws" in path.read_text().casefold()
+    ]
+
+
+def interface_problems(job: dict[str, Any], called: dict[str, Any]) -> list[str]:
+    """Where a calling job's `with` and `secrets` differ from the `workflow_call` of the Jaws
+    workflow it calls: a key that workflow lacks, a required input with no default, or a
+    required secret that isn't passed by name, and `inherit`. Each names a kind and a key."""
+    __tracebackhide__ = True
+    inputs, secrets = called.get("inputs") or {}, called.get("secrets") or {}
+    passed_inputs = job.get("with") if isinstance(job.get("with"), dict) else {}
+    problems = [
+        f"passes input {key}, which it lacks" for key in sorted(set(passed_inputs) - set(inputs))
+    ]
+    problems += [
+        f"misses input {key}"
+        for key, spec in sorted(inputs.items())
+        if (spec or {}).get("required")
+        and "default" not in (spec or {})
+        and key not in passed_inputs
+    ]
+    if job.get("secrets") == "inherit":
+        return [*problems, "inherits secrets"]
+    passed_secrets = job.get("secrets") if isinstance(job.get("secrets"), dict) else {}
+    problems += [
+        f"passes secret {key}, which it lacks" for key in sorted(set(passed_secrets) - set(secrets))
+    ]
+    problems += [
+        f"misses secret {key}"
+        for key, spec in sorted(secrets.items())
+        if (spec or {}).get("required") and key not in passed_secrets
+    ]
+    return problems
+
+
+def _required_checks_missing(required: list[str], platform_ci: dict[str, Any]) -> list[str]:
+    """The required `platform / X` checks whose X is no job's name in `platform_ci`. A job
+    without a `name` reports under its id."""
+    __tracebackhide__ = True
+    names = {
+        str(job.get("name", job_id))
+        for job_id, job in (platform_ci.get("jobs") or {}).items()
+        if isinstance(job, dict)
+    }
+    return [check for check in required if check.removeprefix("platform / ") not in names]
 
 
 def _groups(document: dict[str, Any]) -> set[str]:
@@ -214,8 +286,6 @@ def test_each_caller_passes_its_inputs_and_secrets_through_by_name(name: str) ->
     called = jaws_workflow(f"{name}.yml")["on"]["workflow_call"]
     caller = workflow(WORKFLOWS / f"{name}.yml")["on"]["workflow_call"]
     passed = job.get("with") or {}
-    if unknown := sorted(set(passed) - set(called.get("inputs") or {})):
-        pytest.fail(f"{where} passes inputs Jaws's lacks: {', '.join(unknown)}", pytrace=False)
     through = {key: f"${{{{ inputs.{key} }}}}" for key in caller.get("inputs") or {}}
     for key in sorted(set(through) | (set(passed) - PLATFORM_INPUTS)):
         if passed.get(key) != through.get(key):
@@ -226,8 +296,6 @@ def test_each_caller_passes_its_inputs_and_secrets_through_by_name(name: str) ->
     for key, spec in taken.items():
         if (declared[key] or {}).get("required") != (spec or {}).get("required"):
             pytest.fail(f"{name}.yml's secret {key} isn't required as Jaws's is", pytrace=False)
-    if job.get("secrets") == "inherit":
-        pytest.fail(f"{where} inherits secrets", pytrace=False)
     if (job.get("secrets") or {}) != {key: f"${{{{ secrets.{key} }}}}" for key in taken}:
         pytest.fail(f"{where} doesn't pass each secret through by name", pytrace=False)
 
@@ -288,6 +356,121 @@ def test_every_jaws_call_is_at_the_dockerfile_s_tag() -> None:
         pytest.fail(f"no job calls Jaws as CALLERS says: {missing}", pytrace=False)
     if unlisted := sorted(found - set(CALLERS)):
         pytest.fail(f"CALLERS lacks these calls of Jaws: {unlisted}", pytrace=False)
+
+
+def test_every_jaws_call_is_spelled_as_jaws_spells_it() -> None:
+    """GitHub reads a call's owner and repository without case, but the pin checks read one
+    spelling: a call spelled otherwise, `jaws-platform/JAWS` for one, fails."""
+    if problems := _misspelled_calls(WORKFLOWS):
+        pytest.fail(
+            f"calls of Jaws not spelled as Jaws spells them: {'; '.join(problems)}", pytrace=False
+        )
+
+
+def test_the_check_for_a_misspelled_call_fails_on_planted_calls(tmp_path: Path) -> None:
+    planted = {
+        "lower.yml": "jobs:\n  one:\n    uses: jaws-platform/jaws/.github/workflows/a.yml@v1\n",
+        "upper.yaml": "jobs:\n  two:\n    uses: JAWS-PLATFORM/JAWS/.github/workflows/a.yml@v1\n",
+        "ok.yml": "jobs:\n  three:\n    uses: Jaws-Platform/jaws/.github/workflows/a.yml@v1\n",
+    }
+    for name, text in planted.items():
+        (tmp_path / name).write_text(text)
+    expected = ["lower.yml: one", "upper.yaml: two"]
+    if (found := _misspelled_calls(tmp_path)) != expected:
+        pytest.fail(f"the check found {found}, not {expected}", pytrace=False)
+
+
+def test_no_hub_action_uses_jaws() -> None:
+    """A call of Jaws in a composite action would escape the pin checks."""
+    if found := _actions_naming_jaws(REPO_ROOT / ".github" / "actions"):
+        pytest.fail(f"these actions name Jaws's repository: {', '.join(found)}", pytrace=False)
+
+
+def test_the_check_for_an_action_that_uses_jaws_fails_on_planted_actions(tmp_path: Path) -> None:
+    (tmp_path / "one").mkdir()
+    (tmp_path / "one" / "action.yml").write_text(
+        "runs:\n  steps:\n    - uses: jaws-PLATFORM/Jaws/x@v1\n"
+    )
+    (tmp_path / "two.yaml").write_text("runs:\n  steps:\n    - run: echo ok\n")
+    if (found := _actions_naming_jaws(tmp_path)) != ["one/action.yml"]:
+        pytest.fail(f"the check found {found}, not one/action.yml", pytrace=False)
+
+
+@pytest.mark.parametrize(("name", "job_id", "called"), CALLERS)
+def test_every_call_gives_its_jaws_workflow_what_it_requires_and_nothing_else(
+    name: str, job_id: str, called: str
+) -> None:
+    """Over CALLERS, the hub's own two included: GitHub rejects a call whose `with` names an input
+    the workflow lacks or misses a required one, and likewise a secret."""
+    job = (workflow(WORKFLOWS / name).get("jobs") or {}).get(job_id)
+    if not isinstance(job, dict):
+        pytest.fail(f"{name} has no job {job_id}", pytrace=False)
+    taken = jaws_workflow(called)["on"]["workflow_call"]
+    if problems := interface_problems(job, taken):
+        pytest.fail(f"{name}: job {job_id} {'; '.join(problems)}", pytrace=False)
+
+
+def test_the_check_of_a_call_s_interface_fails_on_planted_calls() -> None:
+    taken = {
+        "inputs": {
+            "needed": {"type": "string", "required": True},
+            "defaulted": {"type": "string", "required": True, "default": "x"},
+            "optional": {"type": "string"},
+        },
+        "secrets": {"key": {"required": True}, "extra": {"required": False}},
+    }
+    whole = {"with": {"needed": "x"}, "secrets": {"key": "${{ secrets.K }}"}}
+    cases = {
+        "none": (whole, []),
+        "misses input": ({**whole, "with": {}}, ["misses input needed"]),
+        "unknown input": (
+            {**whole, "with": {"needed": "x", "stray": "y"}},
+            ["passes input stray, which it lacks"],
+        ),
+        "misses secret": ({**whole, "secrets": {}}, ["misses secret key"]),
+        "unknown secret": (
+            {**whole, "secrets": {"key": "a", "stray": "b"}},
+            ["passes secret stray, which it lacks"],
+        ),
+        "inherit": ({**whole, "secrets": "inherit"}, ["inherits secrets"]),
+    }
+    for case, (job, expected) in cases.items():
+        if (found := interface_problems(job, taken)) != expected:
+            pytest.fail(f"{case}: found {found}, not {expected}", pytrace=False)
+
+
+def test_the_hub_s_own_calls_keep_their_triggers() -> None:
+    """`platform-ci.yml` reads the pull request, so ci.yml runs on it, and on an edit of its
+    title or body. upgrade.yml's triggers are pinned by the hourly test."""
+    on = workflow(WORKFLOWS / "ci.yml").get("on")
+    expected = {"pull_request": {"types": ["opened", "synchronize", "reopened", "edited"]}}
+    if on != expected:
+        pytest.fail(
+            "ci.yml doesn't run on a pull request's opened, synchronize, reopened and edited alone",
+            pytrace=False,
+        )
+
+
+def test_every_required_platform_check_is_a_job_of_platform_ci() -> None:
+    """A Jaws release that renames a job leaves a required check that no job reports, and a
+    pull request waiting on it: the upgrade's pull request fails instead."""
+    if missing := _required_checks_missing(
+        REQUIRED_PLATFORM_CHECKS, jaws_workflow("platform-ci.yml")
+    ):
+        pytest.fail(f"no job of Jaws's platform-ci.yml reports {', '.join(missing)}", pytrace=False)
+
+
+def test_the_check_of_the_required_platform_checks_fails_on_a_renamed_job() -> None:
+    renamed = {
+        "jobs": {
+            "check": {"name": "Platform checks"},
+            "plan": {"name": "Terraform plan"},
+            "bare": {},
+        }
+    }
+    required = ["platform / Platform check", "platform / Terraform plan", "platform / bare"]
+    if _required_checks_missing(required, renamed) != ["platform / Platform check"]:
+        pytest.fail("the check doesn't find the renamed job alone", pytrace=False)
 
 
 def test_every_identity_literal_is_the_configuration_s() -> None:
@@ -381,10 +564,11 @@ def test_the_scan_for_unmasked_accounts_fails_on_planted_numbers(tmp_path: Path)
         "comment.yml": f'        account-id: "{twelve}" # {twelve}\n',
         "second.yml": f'        account-id: "{twelve}"\n        arn: aws:iam::{twelve}:role/x\n',
         "ok.yml": f'        account-id: "{twelve}"\n      - uses: a/b@{sha}\n',
+        "caller.yaml": f"        arn: aws:iam::{twelve}:role/x\n",
     }
     for name, text in planted.items():
         (tmp_path / name).write_text(text)
-    expected = ["comment.yml: 1", "flow.yml: 1", "second.yml: 1", "single.yml: 1"]
+    expected = ["caller.yaml: 1", "comment.yml: 1", "flow.yml: 1", "second.yml: 1", "single.yml: 1"]
     if (found := _unmasked_accounts(tmp_path)) != expected:
         pytest.fail(f"the scan found {found}, not {expected}", pytrace=False)
     if any(twelve in line for line in found):

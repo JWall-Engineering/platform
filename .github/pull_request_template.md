@@ -24,6 +24,8 @@ Closes #
 
 <!-- The commands you ran and what they showed, screenshots, or "CI only". -->
 
+`platform / Terraform plan` and `platform / Data access plan` are expected red until plan 07's enabling release: they fail at their credentials, and aren't required.
+
 ## Checklist
 
 - [ ] The title is a Conventional Commit with one of this repository's scopes

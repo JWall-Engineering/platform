@@ -99,8 +99,9 @@ CI runs these jobs on every pull request, and all of them are required on
 | `tests` | The hub's tests (`tests/`), run on the Jaws release the `Dockerfile` pins |
 | `owner-access` | `owner/owner-access/`: `terraform validate`, `terraform test` on a mocked provider, and tflint, with no credentials. Never a plan or an apply |
 | `billing-export` | `owner/billing-export/`: the same |
+| `platform / Platform check` | Jaws's `platform-ci.yml`: builds the pull request's image, the candidate, and runs `jaws platform check` in it. The pins name one Jaws release, and each caller's identity is the configuration's |
 
-The plan jobs added later fail or skip at their credentials until plan 07's enabling release, and none of them is a required check.
+The `platform` job's plans, `platform / Terraform plan` and the rest, fail or skip at their credentials until plan 07's enabling release, and none of them is a required check.
 
 ## Issues
 

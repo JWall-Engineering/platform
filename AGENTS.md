@@ -5,8 +5,8 @@ projects, guardrails, brand), `datasets/`, the image built from Jaws's public
 image, the owner's folders in `owner/`, and the callers of Jaws's reusable
 workflows. Its releases tag versions and ship nothing until plan 07. Its
 required checks are `commitlint`, `pr-title`, `commitlint-rules`, `tests`,
-`owner-access` and `billing-export`; run `npm ci && npm test` before opening a
-pull request.
+`owner-access`, `billing-export` and `platform / Platform check`; run
+`npm ci && npm test` before opening a pull request.
 
 This file restates the repository conventions for coding agents. The
 human-facing version, with setup details, is [CONTRIBUTING.md](CONTRIBUTING.md);
@@ -42,7 +42,7 @@ the full standard is the
 
 - Never print a value from `config/`, and never name an individual `config/` file in a command. Copy whole directories, and verify with tree hashes and with checks that name a file, a field or a count.
 - An edit to one configuration file is the owner's.
-- Never display `owner/`, the runbooks, or the callers' `account-id` lines. They hold account IDs, and `owner/owner-access/` holds the owner's email. Use `git diff --stat`, never a full diff, `git show` or `cat` of them, and read a caller through the mask.
+- Never display `owner/`, the runbooks, or the callers' `account-id` lines. They hold account IDs, and `owner/owner-access/` holds the owner's email. Use `git diff --stat`, never a full diff, `git show` or `cat` of them, and read a caller through the mask: `sed -E 's/^( *account-id: )"[0-9]{12}"/\1"<account>"/' <caller>`.
 - A check that compares owner values fails with `pytest.fail(<a file, field or count>, pytrace=False)`, never a bare `assert`, whose report prints both sides.
 - Run pytest with `-q`, never `-v`: test IDs can carry values.
 - Silence `terraform validate` and tflint, and keep only `terraform test`'s last line: their errors and findings quote the source.
@@ -75,6 +75,45 @@ the owner applies, from their own shell ([owner/README.md](owner/README.md)).
     && tflint --chdir owner/<root> --config "$PWD/.tflint.hcl" >/dev/null 2>&1; echo "tflint: exit $?"
   ```
 
+## The callers
+
+The six project-facing callers in `.github/workflows/` (README.md, "For project
+teams") call Jaws's workflows as the platform. The five that run the image
+spell the platform's account ID, as the literal `account-id`.
+
+- Never display a caller. Read one only through the mask, which hides the
+  account:
+
+  ```sh
+  sed -E 's/^( *account-id: )"[0-9]{12}"/\1"<account>"/' <caller>
+  ```
+
+- Write a new caller through the shell, with a heredoc, never with an editor
+  tool: a harness that tracks the files its editor wrote can show you their
+  changes on disk, and the render changes the account's line. Write its
+  `account-id` as `"__ACCOUNT_ID__"`, then render the account in from the
+  image, without printing it. The counts must show no placeholder, one
+  rendered account in each caller that runs the image, and as many lines with
+  twelve digits in a row, so the mask hides every account:
+
+  ```sh
+  docker build --platform linux/amd64 -t platform:local .
+  ACCOUNT_ID="$(docker run --platform linux/amd64 --rm --network none platform:local config env 2>/dev/null | sed -n 's/^account_id=//p')" \
+    perl -pi -e 's/__ACCOUNT_ID__/$ENV{ACCOUNT_ID}/g' .github/workflows/*.yml
+  grep -c '__ACCOUNT_ID__' .github/workflows/*.yml
+  grep -c 'account-id: "[0-9]\{12\}"' .github/workflows/*.yml
+  grep -cE '[0-9]{12}' .github/workflows/*.yml
+  ```
+
+- Then check the hub as its CI does. Its errors quote both values, so its
+  output goes nowhere; `tests/platform/test_callers.py` names the job and the
+  key that disagree:
+
+  ```sh
+  docker run --platform linux/amd64 --rm --network none -v "$PWD:/hub:ro" -e GITHUB_REPOSITORY=JWall-Engineering/platform \
+    platform:local platform check --root /hub >/dev/null 2>&1; echo "platform check: exit $?"
+  ```
+
 ## Before a pull request
 
 ```sh
@@ -82,3 +121,4 @@ npm ci && npm test
 ```
 
 When `owner/` changes, also check each root as "The owner's folders" says.
+When a caller changes, also render and check it as "The callers" says.

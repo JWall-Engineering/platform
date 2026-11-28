@@ -44,3 +44,14 @@ The `Dockerfile` builds JWall Engineering's image of Jaws: the pinned Jaws relea
 It is published as `jaws-platform` in the platform account, which plan 07's enabling release creates. Its tags are `sha-<commit>` and `current`.
 
 Its pin, the `FROM` line's tag and digest, moves only with every workflow pin, in one commit: by the upgrade PR, or by the owner's by-hand bump. Never bump one pin alone.
+
+## The owner's folders
+
+`owner/` holds the two Terraform roots that only the owner applies, in the management account: `owner-access/`, the owner's own access through IAM Identity Center, and `billing-export/`, the organization's AWS billing export. They are `jaws`'s at v0.82.0, moved unchanged, with their runbooks beside them.
+
+- Only the owner applies them, from their own shell. CI's `owner-access` and `billing-export` jobs only validate, lint and test them, with no credentials, and never plan or apply them.
+- Their state stays in the management account's owner-only bucket, never in the shared state bucket.
+- `owner/config` is a link to `config/`, so the roots read the hub's one configuration.
+- `jaws bootstrap` replaces them in a later step.
+
+[owner/README.md](owner/README.md) says more.

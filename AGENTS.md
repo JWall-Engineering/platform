@@ -4,8 +4,9 @@ This repository is the hub of JWall Engineering's platform: `config/` (accounts,
 projects, guardrails, brand), `datasets/`, the image built from Jaws's public
 image, the owner's folders in `owner/`, and the callers of Jaws's reusable
 workflows. Its releases tag versions and ship nothing until plan 07. Its
-required checks are `commitlint`, `pr-title` and `commitlint-rules`; run
-`npm ci && npm test` before opening a pull request.
+required checks are `commitlint`, `pr-title`, `commitlint-rules`, `tests`,
+`owner-access` and `billing-export`; run `npm ci && npm test` before opening a
+pull request.
 
 This file restates the repository conventions for coding agents. The
 human-facing version, with setup details, is [CONTRIBUTING.md](CONTRIBUTING.md);
@@ -50,8 +51,31 @@ the full standard is the
 - Never write the owner's email anywhere.
 - If the privacy hook refuses a command, stop and hand that step to the owner. Never work around it.
 
+## The owner's folders
+
+`owner/owner-access/` and `owner/billing-export/` are Terraform roots that only
+the owner applies, from their own shell ([owner/README.md](owner/README.md)).
+
+- Never display `owner/`, as Privacy says: the folders and the runbooks beside
+  them hold account IDs, and `owner/owner-access/` holds the owner's email.
+- Never add `id-token`, a secret or credentials to a job that names them, and
+  never plan, apply or destroy them, in CI or from your shell. CI only
+  validates, lints and tests them; `tests/platform/test_owner_folders.py` fails
+  a job that does more.
+- Check a root only this way, from the hub's root, with `<root>` one of the
+  two. It prints exit codes and `terraform test`'s last line, nothing else:
+
+  ```sh
+  (cd owner/<root> && terraform init -backend=false -input=false >/dev/null 2>&1 \
+    && terraform validate -no-color >/dev/null 2>&1; echo "validate: exit $?"; terraform test -no-color 2>&1 | tail -1)
+  tflint --init --config "$PWD/.tflint.hcl" >/dev/null 2>&1 \
+    && tflint --chdir owner/<root> --config "$PWD/.tflint.hcl" >/dev/null 2>&1; echo "tflint: exit $?"
+  ```
+
 ## Before a pull request
 
 ```sh
 npm ci && npm test
 ```
+
+When `owner/` changes, also check each root as "The owner's folders" says.

@@ -97,6 +97,8 @@ CI runs these jobs on every pull request, and all of them are required on
 | `pr-title` | The title passes the same commitlint config as a commit, scope included |
 | `commitlint-rules` | Unit tests for the local rules, the scopes table, and the fixture messages |
 | `tests` | The hub's tests (`tests/`), run on the Jaws release the `Dockerfile` pins |
+| `owner-access` | `owner/owner-access/`: `terraform validate`, `terraform test` on a mocked provider, and tflint, with no credentials. Never a plan or an apply |
+| `billing-export` | `owner/billing-export/`: the same |
 
 The plan jobs added later fail or skip at their credentials until plan 07's enabling release, and none of them is a required check.
 

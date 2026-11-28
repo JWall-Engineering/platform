@@ -55,3 +55,38 @@ Its pin, the `FROM` line's tag and digest, moves only with every workflow pin, i
 - `jaws bootstrap` replaces them in a later step.
 
 [owner/README.md](owner/README.md) says more.
+
+## For project teams
+
+A project runs on the platform through the hub's copies of Jaws's workflows, in `.github/workflows/`. Each calls Jaws's workflow of the same name, at the release the `Dockerfile` pins, with what the platform supplies.
+
+- **Onboarding** is a hub pull request that adds the project to `config/projects.yaml`, after the freeze.
+- **Calling the hub.** Once a project has switched to the hub (plan 07), it calls `JWall-Engineering/platform/.github/workflows/<name>.yml@live`, where `live` is the branch the hub's release moves. It names no Jaws version: the hub moves every call of Jaws's workflows with its image, as "Upgrading Jaws" says.
+- **What each takes, passes on and grants.** A caller offers its Jaws workflow's inputs, but the platform's identity, its comments App's client ID and the role overrides, and passes its outputs on. A called job gets no more permissions than its caller grants, so the project's calling job grants what the hub's does:
+
+  | Workflow | Inputs | Secrets | Outputs | Its job grants |
+  |---|---|---|---|---|
+  | `site-plan.yml` | `debug` | `app-private-key` | none | `contents: read`, `id-token: write`, `pull-requests: write` |
+  | `site-preview.yml` | `artifact` (required), `debug` | `app-private-key` | none | `contents: read`, `id-token: write`, `pull-requests: write` |
+  | `site-deploy.yml` | `artifact` and `tag` (required), `site-url`, `debug` | none | none | `contents: read`, `id-token: write` |
+  | `site-release-please.yml` | `config-file`, `manifest-file` | `RELEASE_BOT_CLIENT_ID` and `RELEASE_BOT_PRIVATE_KEY` (required) | `release_created`, `tag` | `contents: write`, `pull-requests: write` |
+  | `remote-task.yml` | `project` and `script` (required), `args`, `profile`, `instance-type`, `market`, `max-hours`, `task-id`, `artifact`, `artifact-path`, `debug`, `campaign` | none | `outcome`, `interrupted-at` | `contents: read`, `id-token: write` |
+  | `container-release.yml` | `project` (required), `version`, `debug` | none | none | `contents: read`, `id-token: write` |
+
+  A site's release workflow reads `release_created` and `tag` to decide whether to deploy, and what. `site-deploy.yml` runs in the site's own `prod` environment.
+- **The platform's identity is the hub's.** The five workflows that run the image take the platform's identity, `platform-image`, `account-id` and `name-root`, and the three site workflows `check-prefix` too. The hub passes each as a literal, and its CI holds each to the configuration. `site-release-please.yml` reaches no AWS, and takes none. A project passes no identity, and no role: the platform's roles follow from the identity.
+- **The comments App.** `site-plan.yml` and `site-preview.yml` post their comments as the platform's comments App. The hub spells its client ID, and a site passes its key: `app-private-key: ${{ secrets.COMMENTS_APP_PRIVATE_KEY }}`. Without it, the comment posts as `github-actions`.
+- **Secrets go by name.** `secrets: inherit` stops at an organization's edge, and the hub passes every secret on to Jaws by name, so a project names each one too.
+- **The check names gain a level:** `<project job> / <hub job> / <Jaws's job>`, and a site's read `<project job> / <hub job> / jwall …`, such as `plan / plan / jwall plan`, `preview / preview / jwall preview deploy` and `deploy / deploy / jwall release`. The hub's job is its caller's one job: `plan`, `preview`, `deploy`, `release-please`, `task` or `release`. A project that switches updates its required checks to the longer names.
+
+## Upgrading Jaws
+
+The hub runs one Jaws release. The `Dockerfile`'s `FROM` tag and digest, and every `Jaws-Platform/jaws/.github/workflows/<file>@<tag>` pin, name it, and `platform / Platform check` fails a pull request where they disagree.
+
+- **The upgrade PR.** Every hour, `upgrade.yml` reads the newest Jaws release from ECR Public. When it's newer than the pin, it opens one pull request from the branch `jaws-upgrade`, titled `chore(deps): upgrade jaws to <tag>`, or updates the open one. That pull request bumps the `Dockerfile` and every pin at once. Its plans run on the candidate, the image the pull request builds, so they show what the upgrade changes everywhere before it merges. `upgrade.yml` can also be dispatched by hand.
+- **Merge it within about two days, and within a day on a busy one.** ECR Public keeps only ten Jaws releases, and `jaws` shipped 12 to 13 on each of 11-16, 11-17 and 11-21.
+- **When the base is gone,** `platform / Platform check` fails with `present`'s error, from Jaws's `platform-base` action, which names the fixes: merge the open upgrade PR, or bump by hand. A bump by hand moves the `FROM` tag and digest and every `Jaws-Platform/jaws/.github/workflows/<file>@` pin together, in one commit.
+- **Never bump one pin alone.** Dependabot ignores every Jaws pin for that reason.
+- **To hold the hub back,** or to keep a pin through a busy day, raise `JAWS_PUBLIC_IMAGE_KEEP` in `Jaws-Platform/jaws`, so ECR Public keeps more releases.
+- **During the freeze,** a release that needs a configuration change waits: the upgrade PR body's advice, to fix the configuration in that pull request, doesn't apply until the takeover. A workflow fix for an upgrade goes on a branch cut from `jaws-upgrade`, in its own pull request: a newer release force-pushes `jaws-upgrade`, so a fix pushed there is lost then. Close the upgrade PR once the fix merges.
+- **Red until plan 07.** `platform / Terraform plan` and `platform / Data access plan` are red on every pull request, the upgrade's and Release Please's included, until plan 07's enabling release. They fail at their credentials, since no role trusts the hub yet, and they aren't required. They stay red rather than skip: a skipped job satisfies a required check, so once plan 07 requires them, a broken trust would pass.

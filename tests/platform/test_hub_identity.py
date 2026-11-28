@@ -1,0 +1,59 @@
+"""The hub's own configuration: it names itself the hub, and carries JWall Engineering's brand.
+
+Each failure names a field, never its value.
+"""
+
+from __future__ import annotations
+
+import os
+
+import pytest
+
+from tests.conftest import BRAND, HUB, platform_settings
+
+
+def test_the_hub_is_this_repository_and_trusted_second() -> None:
+    platform = platform_settings().platform
+    if platform.hub is None:
+        pytest.fail("config/ names no platform.hub", pytrace=False)
+    for field, value in HUB.items():
+        if getattr(platform.hub, field) != value:
+            pytest.fail(f"platform.hub.{field} is not the hub's", pytrace=False)
+    repositories = [entry.repository for entry in platform.repositories]
+    if repositories != ["Jaws-Platform/jaws", "JWall-Engineering/platform"]:
+        pytest.fail("platform.repositories is not jaws's entry, then the hub's", pytrace=False)
+
+
+@pytest.mark.skipif(
+    os.environ.get("GITHUB_ACTIONS") != "true", reason="GitHub Actions sets the repository's IDs"
+)
+def test_the_hub_s_ids_are_this_repository_s() -> None:
+    repositories = platform_settings().platform.repositories
+    if len(repositories) < 2:
+        pytest.fail("platform.repositories has no second entry", pytrace=False)
+    for field, variable in (
+        ("owner_id", "GITHUB_REPOSITORY_OWNER_ID"),
+        ("repository_id", "GITHUB_REPOSITORY_ID"),
+    ):
+        if getattr(repositories[1], field) != os.environ.get(variable):
+            pytest.fail(f"platform.repositories[1].{field} is not {variable}", pytrace=False)
+
+
+def test_the_brand_is_jwall_engineering_s() -> None:
+    brand = platform_settings().brand
+    for field, value in BRAND.items():
+        if getattr(brand, field) != value:
+            pytest.fail(f"brand.{field} is not JWall Engineering's", pytrace=False)
+
+
+def test_the_platform_keeps_its_names() -> None:
+    """The platform's own names and tags stay jaws's until plan 07's takeover."""
+    context = platform_settings().context
+    if context.name_root != "jaws":
+        pytest.fail("context.name_root is not jaws", pytrace=False)
+    if context.managed_by != "JAWS":
+        pytest.fail("context.managed_by is not JAWS", pytrace=False)
+    if context.organization != "Jaws-Platform":
+        pytest.fail("context.organization is not Jaws-Platform (D3)", pytrace=False)
+    if context.tags != {}:
+        pytest.fail(f"context.tags holds {len(context.tags)} tags, not none", pytrace=False)

@@ -4,11 +4,16 @@ from __future__ import annotations
 
 import os
 import re
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
+import pytest
 import yaml
+from jaws.errors import ConfigError
 from jaws.platform import FROM_PATTERN
+from jaws.settings import Settings, load_document, load_settings
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 PLATFORM_CONFIG_DIR = REPO_ROOT / "config"
@@ -16,14 +21,46 @@ WORKFLOWS = REPO_ROOT / ".github" / "workflows"
 #: The checkout of the pinned release (CI clones it there; set JAWS_SOURCE to use another).
 JAWS_SOURCE = Path(os.environ.get("JAWS_SOURCE", REPO_ROOT / ".jaws-tool"))
 
+#: The hub: this repository, and its image's own ECR repository (config/platform.yaml).
+HUB = {"repository": "JWall-Engineering/platform", "image": "jaws-platform"}
+#: The logo the branding repository publishes for any background, light or dark.
+LOGO = (
+    "https://raw.githubusercontent.com/JWall-Engineering/jwall-engineering-branding/"
+    "main/assets/logo/jwall-engineering-logo.png"
+)
+#: JWall Engineering's brand (config/tool.yaml): the header of every comment, and the
+#: first word of the site checks' names (D2).
+BRAND = {"name": "JWall Engineering", "mark": LOGO, "check_prefix": "jwall"}
+#: How a check reports a configuration that does not load: never with the error's own
+#: text, which can quote the configuration's values.
+NOT_LOADED = (
+    "config/ does not load with the pinned Jaws release: "
+    "run `jaws config show` in the hub's image to see why"
+)
+#: How a check reports a configuration that does not parse: never with the parser's own
+#: text, which quotes the line it stops at.
+NOT_PARSED = "config/ does not parse: run `jaws config show` in the hub's image to see why"
+
+_EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+#: The address jaws's tests use as a placeholder.
+_PLACEHOLDER_EMAIL = "owner@example.com"
+
 __all__ = [
+    "BRAND",
     "FROM_PATTERN",
+    "HUB",
     "JAWS_SOURCE",
+    "LOGO",
+    "NOT_LOADED",
+    "NOT_PARSED",
     "PLATFORM_CONFIG_DIR",
     "REPO_ROOT",
     "WORKFLOWS",
     "jaws_workflow",
+    "owner_values",
     "pinned_release",
+    "platform_document",
+    "platform_settings",
     "workflow",
 ]
 
@@ -53,3 +90,78 @@ def workflow(path: Path) -> dict[str, Any]:
 def jaws_workflow(name: str) -> dict[str, Any]:
     """One of the pinned release's own workflows."""
     return workflow(JAWS_SOURCE / ".github" / "workflows" / name)
+
+
+def platform_settings(path: Path = PLATFORM_CONFIG_DIR) -> Settings:
+    """The configuration as the pinned release loads it, or a failure that names no value.
+
+    The failure is raised after the `except`, not in it: raised in it, it would chain the
+    `ConfigError`, and pytest prints a chained error, values included.
+    """
+    try:
+        return load_settings(path, environ={})
+    except ConfigError:
+        pass
+    pytest.fail(NOT_LOADED, pytrace=False)
+
+
+def platform_document(path: Path = PLATFORM_CONFIG_DIR) -> dict[str, Any]:
+    """The configuration's sections as the pinned release reads them, or a failure that
+    names no value. Like `platform_settings`, it fails after the `except`, not in it."""
+    try:
+        return load_document(path)
+    except Exception:
+        pass
+    pytest.fail(NOT_PARSED, pytrace=False)
+
+
+# pytest prints the arguments of a frame that raises. The functions below take the
+# configuration as theirs, so each hides its frame (`__tracebackhide__`).
+
+
+def _strings(node: Any) -> list[str]:
+    __tracebackhide__ = True
+    if isinstance(node, Mapping):
+        return [s for k, v in node.items() for s in (*_strings(k), *_strings(v))]
+    if isinstance(node, list):
+        return [s for v in node for s in _strings(v)]
+    return [node] if isinstance(node, str) else []
+
+
+def _ids(node: Any) -> set[str]:
+    """Every owner_id and repository_id anywhere in the document."""
+    __tracebackhide__ = True
+    found: set[str] = set()
+    if isinstance(node, Mapping):
+        for key, value in node.items():
+            if key in ("owner_id", "repository_id") and isinstance(value, str):
+                found.add(value)
+            found |= _ids(value)
+    elif isinstance(node, list):
+        for value in node:
+            found |= _ids(value)
+    return found
+
+
+def owner_values(document: Mapping[str, Any]) -> set[str]:
+    """The values in a configuration document that identify the owner: jaws's
+    `owner_values()` (tests/platform/test_no_owner_values.py), for a given document.
+    Not the vendor's own name, `context.organization`, which stays until the takeover."""
+    __tracebackhide__ = True
+    values: set[str] = set()
+    for account in document["aws"]["accounts"].values():
+        values.add(account["account_id"])
+        if "admin_role_arn" in account:
+            values.add(account["admin_role_arn"])
+            values.add(account["admin_role_arn"].rsplit("/", 1)[-1])
+    values.add(document["context"]["owner"])
+    values |= {document["dns"]["zone"], document["dns"]["zone_id"]}
+    databricks = document["databricks"]
+    values |= {databricks["account_id"], databricks["client_id"]}
+    host = urlparse(databricks["shared_host_url"]).netloc
+    values |= {host, host.split(".", 1)[0]}
+    for text in _strings(document):
+        values |= set(_EMAIL.findall(text))
+    values |= _ids(document)
+    values.discard(_PLACEHOLDER_EMAIL)
+    return {v for v in values if v}

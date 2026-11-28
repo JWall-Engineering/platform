@@ -62,6 +62,9 @@ the owner applies, from their own shell ([owner/README.md](owner/README.md)).
   never plan, apply or destroy them, in CI or from your shell. CI only
   validates, lints and tests them; `tests/platform/test_owner_folders.py` fails
   a job that does more.
+- Never read the log of a failing `owner-access` or `billing-export` job: CI
+  prints terraform's and tflint's output whole, and their errors quote the
+  root's source. Hand that root to the owner.
 - Check a root only this way, from the hub's root, with `<root>` one of the
   two. It prints exit codes and `terraform test`'s last line, nothing else:
 

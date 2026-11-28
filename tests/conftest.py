@@ -79,9 +79,27 @@ def pinned_release() -> tuple[str, str, str]:
     return name, tag, digest
 
 
+def _shown(path: Path) -> str:
+    """How a failure names a file: from the hub's root, or by its name alone."""
+    return str(path.relative_to(REPO_ROOT)) if path.is_relative_to(REPO_ROOT) else path.name
+
+
 def workflow(path: Path) -> dict[str, Any]:
-    """A workflow, with `on` restored from the `True` key PyYAML reads it as."""
-    loaded: dict[Any, Any] = yaml.safe_load(path.read_text())
+    """A workflow, with `on` restored from the `True` key PyYAML reads it as, or a failure
+    that names only the file.
+
+    The parser's error quotes the line it stops at, and a caller's `account-id` line holds
+    the platform's account. So, like `platform_document`, it catches any error and fails
+    after the `except`, not in it.
+    """
+    if not path.is_file():
+        pytest.fail(f"{_shown(path)} is missing", pytrace=False)
+    try:
+        loaded = yaml.safe_load(path.read_text())
+    except Exception:
+        loaded = None
+    if not isinstance(loaded, dict):
+        pytest.fail(f"{_shown(path)} does not parse as a workflow", pytrace=False)
     if True in loaded:
         loaded["on"] = loaded.pop(True)
     return loaded

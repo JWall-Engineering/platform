@@ -4,11 +4,14 @@ from __future__ import annotations
 
 import re
 import shlex
+from pathlib import Path
 from typing import Any
 
+import pytest
 import yaml
 
 from tests.conftest import FROM_PATTERN, REPO_ROOT, WORKFLOWS, workflow
+from tests.platform.test_config_layout import _error_quotes, _failure
 
 #: The platform checks the required list holds besides ci.yml's jobs; Task 5 fills it.
 REQUIRED_PLATFORM_CHECKS: list[str] = []
@@ -60,6 +63,29 @@ def test_dependabot_never_bumps_a_jaws_pin() -> None:
     assert "docker" not in [u["package-ecosystem"] for u in updates]
     actions = next(u for u in updates if u["package-ecosystem"] == "github-actions")
     assert {"dependency-name": "Jaws-Platform/jaws*"} in actions["ignore"]
+
+
+def test_a_workflow_that_does_not_parse_is_reported_by_its_name_alone(tmp_path: Path) -> None:
+    """A caller's `account-id` line holds the platform's account, and the parser's error quotes
+    the line it stops at: `workflow()` names the file, never its text."""
+    text = "a line the parser quotes"
+    path = tmp_path / "broken.yml"
+    # A second `: ` on one line: PyYAML's error quotes the line it stops at.
+    path.write_text(f"jobs:\n  call:\n    with:\n      account-id: {text}: and more\n")
+    if not _error_quotes(lambda: yaml.safe_load(path.read_text()), [text]):
+        pytest.fail(
+            "the error quotes none of the text, so this check proves nothing", pytrace=False
+        )
+    report = _failure(lambda: workflow(path))
+    if isinstance(report, str):
+        pytest.fail(f"workflow() {report}", pytrace=False)
+    if text in str(report):
+        pytest.fail("the report quotes the workflow's text", pytrace=False)
+    if path.name not in str(report):
+        pytest.fail("the report doesn't name the workflow", pytrace=False)
+    # pytest prints a chained error with the failure, and the parser's error quotes the text.
+    if report.__context__ is not None or report.__cause__ is not None:
+        pytest.fail("the report chains the parser's error, which pytest prints", pytrace=False)
 
 
 def test_every_ci_job_is_a_required_check() -> None:

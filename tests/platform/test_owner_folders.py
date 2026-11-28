@@ -103,14 +103,17 @@ def test_their_state_is_in_the_management_account_s_owner_only_bucket() -> None:
             )
 
 
-def _jobs_naming_the_roots() -> list[tuple[str, str, dict[str, Any]]]:
-    """Every workflow job whose text names a root, as (workflow, job id, job)."""
+def _jobs_naming_the_roots() -> list[tuple[str, str, dict[str, Any], str]]:
+    """Every workflow job whose text names a root, as (workflow, job id, job, text). A job's
+    text is its own, then its workflow's top-level `env` and `defaults`, which it runs with."""
     named = []
     for path in sorted([*WORKFLOWS.glob("*.yml"), *WORKFLOWS.glob("*.yaml")]):
-        for job_id, job in (workflow(path).get("jobs") or {}).items():
-            text = f"{job_id} {json.dumps(job, default=str)}"
+        document = workflow(path)
+        shared = json.dumps([document.get("env"), document.get("defaults")], default=str)
+        for job_id, job in (document.get("jobs") or {}).items():
+            text = f"{job_id} {json.dumps(job, default=str)} {shared}"
             if any(root in text for root in ROOTS):
-                named.append((path.name, job_id, job))
+                named.append((path.name, job_id, job, text))
     return named
 
 
@@ -118,26 +121,30 @@ def test_ci_only_checks_the_owner_s_folders() -> None:
     """Review Focus 5: only ci.yml's `owner-access` and `billing-export` name the roots, and
     neither can reach AWS: no `id-token`, no credentials, no plan, apply or destroy."""
     named = _jobs_naming_the_roots()
-    found = {(name, job_id) for name, job_id, _ in named}
+    found = {(name, job_id) for name, job_id, _, _ in named}
     expected = {("ci.yml", root) for root in ROOTS}
     for name, job_id in sorted(found - expected):
         pytest.fail(f"{name}'s job {job_id} names the owner's folders", pytrace=False)
     for name, job_id in sorted(expected - found):
         pytest.fail(f"{name} has no job {job_id} that checks owner/{job_id}", pytrace=False)
-    for name, job_id, job in named:
+    for name, job_id, job, text in named:
         where, steps = f"{name}'s job {job_id}", job.get("steps") or []
         if job.get("permissions") != {"contents": "read"}:
             pytest.fail(f"{where}: its permissions are not contents: read", pytrace=False)
-        if "secrets." in json.dumps(job, default=str):
+        if "secrets." in text:
             pytest.fail(f"{where} reads a secret", pytrace=False)
-        if any(str(step.get("uses", "")).startswith(_CREDENTIALS) for step in steps):
+        if any(str(step.get("uses", "")).casefold().startswith(_CREDENTIALS) for step in steps):
             pytest.fail(f"{where} configures AWS credentials", pytrace=False)
-        if any(_PLAN_OR_APPLY.search(str(step.get("run", ""))) for step in steps):
+        # A command can go on over a backslash line continuation: they are joined first.
+        runs = (str(step.get("run", "")).replace("\\\n", " ") for step in steps)
+        if any(_PLAN_OR_APPLY.search(run) for run in runs):
             pytest.fail(f"{where} runs terraform plan, apply or destroy", pytrace=False)
 
 
 def _relative_links(text: str) -> list[str]:
     """The relative targets of a document's links, without their fragment or query."""
+    # pytest prints the arguments of a frame that raises, and `text` is a runbook's.
+    __tracebackhide__ = True
     targets = [target for pattern in _LINKS for target in pattern.findall(text)]
     return [
         unquote(re.split(r"[#?]", target, maxsplit=1)[0])

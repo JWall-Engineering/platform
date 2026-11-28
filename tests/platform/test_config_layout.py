@@ -6,6 +6,7 @@ from __future__ import annotations
 import copy
 from collections.abc import Callable, Iterable
 from pathlib import Path
+from typing import NoReturn
 
 import pytest
 import yaml
@@ -138,3 +139,27 @@ def test_a_configuration_that_does_not_parse_is_reported_without_its_text(
     # pytest prints a chained error with the failure, and the parser's error quotes the text.
     if report.__context__ is not None or report.__cause__ is not None:
         pytest.fail("the report chains the parser's error, which pytest prints", pytrace=False)
+
+
+@pytest.mark.parametrize(
+    ("reader", "wrapper"),
+    [("load_settings", platform_settings), ("load_document", platform_document)],
+    ids=["platform_settings", "platform_document"],
+)
+def test_an_error_of_any_class_is_reported_without_its_text(
+    monkeypatch: pytest.MonkeyPatch, reader: str, wrapper: Callable[[], object]
+) -> None:
+    """Not only a ConfigError: any error from the pinned release can quote the configuration."""
+    text = "a value an unexpected error quotes"
+
+    def raises(*_args: object, **_kwargs: object) -> NoReturn:
+        raise TypeError(text)
+
+    monkeypatch.setattr(f"tests.conftest.{reader}", raises)
+    report = _failure(wrapper)
+    if isinstance(report, str):
+        pytest.fail(f"on a TypeError, {wrapper.__name__} {report}", pytrace=False)
+    if text in str(report):
+        pytest.fail(f"{wrapper.__name__}'s report quotes the error's text", pytrace=False)
+    if report.__context__ is not None or report.__cause__ is not None:
+        pytest.fail(f"{wrapper.__name__}'s report chains the error", pytrace=False)

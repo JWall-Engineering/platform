@@ -55,6 +55,7 @@ __all__ = [
     "PLATFORM_CONFIG_DIR",
     "REPO_ROOT",
     "WORKFLOWS",
+    "hcl_values",
     "jaws_workflow",
     "owner_values",
     "pinned_release",
@@ -89,6 +90,14 @@ def workflow(path: Path) -> dict[str, Any]:
 def jaws_workflow(name: str) -> dict[str, Any]:
     """One of the pinned release's own workflows."""
     return workflow(JAWS_SOURCE / ".github" / "workflows" / name)
+
+
+def hcl_values(path: Path) -> dict[str, str]:
+    """A backend file's `key = "value"` lines, parsed as jaws's
+    tests/platform/test_foundation_backend.py parses them. The bucket's name holds an
+    account ID, so no check compares the result whole: each names the field it compares."""
+    pairs = (line.split("=", 1) for line in path.read_text().splitlines() if "=" in line)
+    return {key.strip(): value.strip().strip('"') for key, value in pairs}
 
 
 def platform_settings(path: Path = PLATFORM_CONFIG_DIR) -> Settings:

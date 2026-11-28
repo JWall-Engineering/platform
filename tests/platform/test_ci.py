@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 import shlex
 from pathlib import Path
@@ -111,3 +112,29 @@ def test_every_ci_job_is_a_required_check() -> None:
     jobs = workflow(WORKFLOWS / "ci.yml")["jobs"]
     runs_steps = [job["name"] for job in jobs.values() if job.get("steps")]
     assert required == [*runs_steps, *REQUIRED_PLATFORM_CHECKS]
+
+
+def test_the_live_tag_is_protected_like_the_live_branch() -> None:
+    """A tag named `live` outranks a branch of that name, so the script locks the tag too: nobody
+    creates, moves or deletes it, and no one bypasses the rule."""
+    script = (REPO_ROOT / "scripts" / "apply-repo-settings.sh").read_text()
+    matched = re.search(r"^live_tag_ruleset='(\{.*?\})'$", script, re.MULTILINE | re.DOTALL)
+    if matched is None:
+        pytest.fail("apply-repo-settings.sh holds no live_tag_ruleset", pytrace=False)
+    ruleset = json.loads(matched.group(1))
+    if ruleset.get("name") != "live-tag" or ruleset.get("enforcement") != "active":
+        pytest.fail("the tag ruleset isn't live-tag, enforced", pytrace=False)
+    if ruleset.get("target") != "tag":
+        pytest.fail("the live-tag ruleset doesn't target tags", pytrace=False)
+    ref_name = ruleset.get("conditions", {}).get("ref_name")
+    if ref_name != {"include": ["refs/tags/live"], "exclude": []}:
+        pytest.fail("the live-tag ruleset doesn't name refs/tags/live alone", pytrace=False)
+    rules = [rule.get("type") for rule in ruleset.get("rules", [])]
+    if rules != ["creation", "update", "deletion"]:
+        pytest.fail(
+            "the live-tag ruleset's rules aren't creation, update and deletion", pytrace=False
+        )
+    if ruleset.get("bypass_actors") != []:
+        pytest.fail("the live-tag ruleset has a bypass actor", pytrace=False)
+    if '.name == "live-tag"' not in script:
+        pytest.fail("the script doesn't find the live-tag ruleset by name", pytrace=False)

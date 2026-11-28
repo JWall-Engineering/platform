@@ -9,4 +9,4 @@ select = ["E", "F", "I", "UP", "B", "SIM", "N", "W", "RUF"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-q"
+addopts = "-q --tb=short"

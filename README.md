@@ -10,7 +10,7 @@ JWall Engineering's platform configuration, its image of Jaws, and the workflows
 
 ## The configuration
 
-`config/` is the platform's configuration: its accounts, projects, guardrails and brand. `datasets/` is the registry of onboarded datasets. Both are `jaws`'s at v0.82.0, copied whole. `config/` adds the hub's own lines: the `brand` section, and the hub's identity in `platform`. That identity is this repository, trusted second after `jaws`, and its image, `jaws-platform`.
+`config/` is the platform's configuration: its accounts, projects, guardrails and brand. `datasets/` is the registry of onboarded datasets. Both are `jaws`'s at the pinned release, copied whole. `config/` adds the hub's own lines: the `brand` section, and the hub's identity in `platform`. That identity is this repository, trusted second after `jaws`, and its image, `jaws-platform`.
 
 Each section lives in one file. Workflows and scripts read some sections from their file, so a section moves only with its readers:
 
@@ -47,7 +47,7 @@ Its pin, the `FROM` line's tag and digest, moves only with every workflow pin, i
 
 ## The owner's folders
 
-`owner/` holds the two Terraform roots that only the owner applies, in the management account: `owner-access/`, the owner's own access through IAM Identity Center, and `billing-export/`, the organization's AWS billing export. They are `jaws`'s at v0.82.0, moved unchanged, with their runbooks beside them.
+`owner/` holds the two Terraform roots that only the owner applies, in the management account: `owner-access/`, the owner's own access through IAM Identity Center, and `billing-export/`, the organization's AWS billing export. They are `jaws`'s at the pinned release, moved unchanged, with their runbooks beside them.
 
 - Only the owner applies them, from their own shell. CI's `owner-access` and `billing-export` jobs only validate, lint and test them, with no credentials, and never plan or apply them.
 - Their state stays in the management account's owner-only bucket, never in the shared state bucket.
@@ -89,4 +89,4 @@ The hub runs one Jaws release. The `Dockerfile`'s `FROM` tag and digest, and eve
 - **Never bump one pin alone.** Dependabot ignores every Jaws pin for that reason.
 - **To hold the hub back,** or to keep a pin through a busy day, raise `JAWS_PUBLIC_IMAGE_KEEP` in `Jaws-Platform/jaws`, so ECR Public keeps more releases.
 - **During the freeze,** a release that needs a configuration change waits: the upgrade PR body's advice, to fix the configuration in that pull request, doesn't apply until the takeover. A workflow fix for an upgrade goes on a branch cut from `jaws-upgrade`, in its own pull request: a newer release force-pushes `jaws-upgrade`, so a fix pushed there is lost then. Close the upgrade PR once the fix merges.
-- **Red until plan 07.** `platform / Terraform plan` and `platform / Data access plan` are red on every pull request, the upgrade's and Release Please's included, until plan 07's enabling release. They fail at their credentials, since no role trusts the hub yet, and they aren't required. They stay red rather than skip: a skipped job satisfies a required check, so once plan 07 requires them, a broken trust would pass.
+- **Red until plan 07.** `platform / Terraform plan` and `platform / Data access plan` are red on every pull request but Dependabot's (its pull requests skip the Data access plan), the upgrade's and Release Please's included, until plan 07's enabling release. They fail at their credentials, since no role trusts the hub yet, and they aren't required. They stay red rather than skip: a skipped job satisfies a required check, so once plan 07 requires them, a broken trust would pass. For the same reason a green `platform / Monitoring plan` or project plan may be a skip: Jaws runs "Assume the role" with `continue-on-error` and then skips with a notice or warning, so the job is green when the role can't be assumed. Plan 07's acceptance counts the plans that actually ran (their comments), or confirms that no "could not assume" annotation appears, read value-free through `--json`.

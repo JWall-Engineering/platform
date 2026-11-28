@@ -44,7 +44,9 @@ the full standard is the
 - An edit to one configuration file is the owner's.
 - Never display `owner/`, the runbooks, or the callers' `account-id` lines. They hold account IDs, and `owner/owner-access/` holds the owner's email. Use `git diff --stat`, never a full diff, `git show` or `cat` of them, and read a caller through the mask: `sed -E 's/^( *account-id: )"[0-9]{12}"/\1"<account>"/' <caller>`.
 - A check that compares owner values fails with `pytest.fail(<a file, field or count>, pytrace=False)`, never a bare `assert`, whose report prints both sides.
-- Run pytest with `-q`, never `-v`: test IDs can carry values.
+- Run pytest with `-q`, never `-v`: test IDs can carry values. Never pass `-l`, `--showlocals` or `--tb=long`: the default is `--tb=short` (`pyproject.toml`), and the others print a raising helper's arguments.
+- Read CI by its conclusions only: `gh pr checks`, or `gh run view <id> --json jobs --jq '.jobs[]|[.name,.conclusion]|@tsv'`. Never run `gh run view` without `--json`, and never read a `platform / ...` job's `--log` or `--log-failed`, its step summary or its plan comment: Jaws never masks the account, so their step headers, annotations and, from plan 07, ARNs spell it. For a failing `platform / Platform check`, read only its steps' conclusions, never its output: `platform check --root` quotes both values on a disagreement.
+- Read an upgrade or bump pull request with `gh pr diff --name-only`, or through the mask. Never run `gh pr diff` or `git diff` in full over it: a bump changes the `uses:` line of five callers whose `account-id` sits three lines below, inside the default context.
 - Silence `terraform validate` and tflint, and keep only `terraform test`'s last line: their errors and findings quote the source.
 - Send the stderr of a `docker run` that reads the configuration nowhere: a configuration error can quote values.
 - Never open or list a folder that holds an App's key. The keys are the owner's.
@@ -88,20 +90,23 @@ spell the platform's account ID, as the literal `account-id`.
   sed -E 's/^( *account-id: )"[0-9]{12}"/\1"<account>"/' <caller>
   ```
 
-- Write a new caller through the shell, with a heredoc, never with an editor
-  tool: a harness that tracks the files its editor wrote can show you their
-  changes on disk, and the render changes the account's line. Write its
+- Write or change a caller only through the shell (a heredoc, or perl with the
+  placeholder), never with a file-editing tool: the editing tools echo what
+  they write, and editing a rendered caller shows its account line. Write its
   `account-id` as `"__ACCOUNT_ID__"`, then render the account in from the
-  image, without printing it. The counts must show no placeholder, one
-  rendered account in each caller that runs the image, and as many lines with
-  twelve digits in a row, so the mask hides every account:
+  image, without printing it, and only when it is twelve digits: if `config env`
+  fails, every caller would get `account-id: ""`. The counts must show no
+  placeholder, one rendered account in each caller that runs the image, and as
+  many lines with twelve digits in a row (the third count), so the mask hides
+  every account:
 
   ```sh
   docker build --platform linux/amd64 -t platform:local .
-  ACCOUNT_ID="$(docker run --platform linux/amd64 --rm --network none platform:local config env 2>/dev/null | sed -n 's/^account_id=//p')" \
+  ACCOUNT_ID="$(docker run --platform linux/amd64 --rm --network none platform:local config env 2>/dev/null | sed -n 's/^account_id=//p')"
+  [[ $ACCOUNT_ID =~ ^[0-9]{12}$ ]] && ACCOUNT_ID="$ACCOUNT_ID" \
     perl -pi -e 's/__ACCOUNT_ID__/$ENV{ACCOUNT_ID}/g' .github/workflows/*.yml
   grep -c '__ACCOUNT_ID__' .github/workflows/*.yml
-  grep -c 'account-id: "[0-9]\{12\}"' .github/workflows/*.yml
+  grep -cE '^ *account-id: "[0-9]{12}"$' .github/workflows/*.yml
   grep -cE '[0-9]{12}' .github/workflows/*.yml
   ```
 

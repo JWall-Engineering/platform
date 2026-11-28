@@ -142,6 +142,9 @@ Releases are managed by [Release Please](https://github.com/googleapis/release-p
   blocks force pushes and deletion, with no bypass actors.
 - A ruleset on `live` that blocks creating, updating and deleting it and
   force pushes; only the deployments App may bypass it.
+- A ruleset, `live-tag`, on the tag `refs/tags/live` that blocks creating,
+  updating and deleting it, with no bypass actors: a release tag outranks a
+  branch of the same name, so a tag named `live` would win over the branch.
 - The `prod` environment, deployable from `main` only.
 - A read-only default workflow token that cannot approve pull requests, and
   approval for every external contributor's workflow runs.

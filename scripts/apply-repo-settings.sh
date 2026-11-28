@@ -113,6 +113,28 @@ else
   echo "    created"
 fi
 
+echo "==> Ruleset on the live tag (a tag named live would outrank the branch; nobody may make it)"
+live_tag_id="$(gh api "repos/$REPO/rulesets" --jq '.[] | select(.name == "live-tag") | .id' || true)"
+live_tag_ruleset='{
+  "name": "live-tag",
+  "target": "tag",
+  "enforcement": "active",
+  "bypass_actors": [],
+  "conditions": { "ref_name": { "include": ["refs/tags/live"], "exclude": [] } },
+  "rules": [
+    { "type": "creation" },
+    { "type": "update" },
+    { "type": "deletion" }
+  ]
+}'
+if [[ -n "$live_tag_id" ]]; then
+  echo "$live_tag_ruleset" | gh api -X PUT "repos/$REPO/rulesets/$live_tag_id" --input - > /dev/null
+  echo "    updated ruleset $live_tag_id"
+else
+  echo "$live_tag_ruleset" | gh api -X POST "repos/$REPO/rulesets" --input - > /dev/null
+  echo "    created"
+fi
+
 echo "==> Environment prod: deployable from main only"
 gh api -X PUT "repos/$REPO/environments/prod" --input - > /dev/null <<'JSON'
 { "deployment_branch_policy": { "protected_branches": false, "custom_branch_policies": true } }

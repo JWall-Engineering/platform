@@ -1,0 +1,1 @@
+revert(config): restore the wider guardrail

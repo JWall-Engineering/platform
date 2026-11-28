@@ -1,0 +1,2 @@
+fix(config): correct a project's guardrail
+Co-authored-by: Someone <someone@example.com>

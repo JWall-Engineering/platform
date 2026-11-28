@@ -19,7 +19,7 @@ REPO="${1:-JWall-Engineering/platform}"
 IS_TEMPLATE="${IS_TEMPLATE:-false}"
 
 # The jobs every pull request must pass. Later tasks extend this array.
-REQUIRED_CHECKS=(commitlint pr-title commitlint-rules)
+REQUIRED_CHECKS=(commitlint pr-title commitlint-rules tests)
 
 echo "==> Merge methods, squash commit format, auto-delete head branches ($REPO)"
 gh api -X PATCH "repos/$REPO" \

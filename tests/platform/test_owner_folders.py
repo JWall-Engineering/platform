@@ -34,6 +34,10 @@ RUNBOOKS = ("owner-access.md", "billing-export.md")
 #: The commands that ran from jaws's root, where the folders sat.
 JAWS_ROOT_COMMANDS = ("cd owner-access", "chdir=owner-access", "cd billing-export")
 
+#: What names the owner's folders: a root's name, or `owner/` itself.
+NAMES = (*ROOTS, "owner/")
+ACTIONS = REPO_ROOT / ".github" / "actions"
+
 _CREDENTIALS = "aws-actions/configure-aws-credentials"
 #: `terraform plan`, `apply` or `destroy`, after any global option such as `-chdir=`.
 _PLAN_OR_APPLY = re.compile(r"\bterraform(?:\s+-\S+)*\s+(?:plan|apply|destroy)\b")
@@ -112,9 +116,36 @@ def _jobs_naming_the_roots() -> list[tuple[str, str, dict[str, Any], str]]:
         shared = json.dumps([document.get("env"), document.get("defaults")], default=str)
         for job_id, job in (document.get("jobs") or {}).items():
             text = f"{job_id} {json.dumps(job, default=str)} {shared}"
-            if any(root in text for root in ROOTS):
+            if any(name in text for name in NAMES):
                 named.append((path.name, job_id, job, text))
     return named
+
+
+def _actions_naming_the_owner_s_folders(actions: Path) -> list[str]:
+    """Each file under `.github/actions/` that names a root or `owner/`. A composite action
+    runs in the job that uses it, so a job could reach the folders through one."""
+    __tracebackhide__ = True
+    files = sorted(actions.rglob("*")) if actions.is_dir() else []
+    return [
+        str(path.relative_to(actions))
+        for path in files
+        if path.is_file() and any(name in path.read_text() for name in NAMES)
+    ]
+
+
+def test_no_composite_action_names_the_owner_s_folders() -> None:
+    if found := _actions_naming_the_owner_s_folders(ACTIONS):
+        pytest.fail(f"these actions name the owner's folders: {', '.join(found)}", pytrace=False)
+
+
+def test_the_check_of_the_actions_fails_on_planted_actions(tmp_path: Path) -> None:
+    (tmp_path / "one").mkdir()
+    (tmp_path / "one" / "action.yml").write_text("runs:\n  steps:\n    - run: ls owner/x\n")
+    (tmp_path / "two.yaml").write_text("runs:\n  steps:\n    - run: cd billing-export\n")
+    (tmp_path / "three.yml").write_text("runs:\n  steps:\n    - run: echo ok\n")
+    expected = ["one/action.yml", "two.yaml"]
+    if (found := _actions_naming_the_owner_s_folders(tmp_path)) != expected:
+        pytest.fail(f"the check found {found}, not {expected}", pytrace=False)
 
 
 def test_ci_only_checks_the_owner_s_folders() -> None:

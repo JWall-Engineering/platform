@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.2.0](https://github.com/JWall-Engineering/platform/compare/v0.1.0...v0.2.0) (2026-11-28)
+
+
+### Features
+
+* **config:** add the hub's brand and identity ([4b38933](https://github.com/JWall-Engineering/platform/commit/4b38933ea62dfd759c953a78d748bdbab4e69c57))
+* **config:** copy the platform's configuration from jaws v0.82.0 ([98f4b78](https://github.com/JWall-Engineering/platform/commit/98f4b7854b4e12c940dff0612bf9c3609c49b73e))
+* **datasets:** copy the onboarded-dataset registry from jaws v0.82.0 ([6c4c36f](https://github.com/JWall-Engineering/platform/commit/6c4c36fcb009584384a3967ee1127c1e62d74abd))
+* **owner:** move owner-access and billing-export from jaws v0.82.0 unchanged ([dea0f36](https://github.com/JWall-Engineering/platform/commit/dea0f36d9f79e848e4e54d8ef380962fcbf4a2f3))
+* **workflows:** check and plan every pull request with the hub's candidate image ([f80fb17](https://github.com/JWall-Engineering/platform/commit/f80fb17a621c284d15d05b742a0e47cd687c0a29))
+* **workflows:** give projects the hub's copies of jaws's workflows ([e791916](https://github.com/JWall-Engineering/platform/commit/e791916b6cae9e7579d3a88db8432fac4ec89e52))
+* **workflows:** open the jaws upgrade pull request every hour ([7f4dec1](https://github.com/JWall-Engineering/platform/commit/7f4dec1eb569d0d849f6c6d1236b3aec028d8e16))
+
 ## 0.1.0 (2026-11-28)
 
 

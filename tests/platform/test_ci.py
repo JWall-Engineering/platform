@@ -15,8 +15,13 @@ from tests.conftest import FROM_PATTERN, REPO_ROOT, WORKFLOWS, workflow
 from tests.platform.test_config_layout import _error_quotes, _failure
 
 #: The checks of ci.yml's `platform` job, which calls Jaws's platform-ci.yml, that the
-#: required list holds besides ci.yml's own jobs. Plan 07 adds the plans.
-REQUIRED_PLATFORM_CHECKS = ["platform / Platform check"]
+#: required list holds besides ci.yml's own jobs: the check and the two plans that never skip
+#: (ruling 16). `Monitoring plan` stays unrequired, since it skips green when it can't assume its role.
+REQUIRED_PLATFORM_CHECKS = [
+    "platform / Platform check",
+    "platform / Terraform plan",
+    "platform / Data access plan",
+]
 #: ci.yml's concurrency group: one per pull request and kind of event (ruling P6-R2).
 CI_GROUP = (
     "ci-${{ github.event.pull_request.number }}-"

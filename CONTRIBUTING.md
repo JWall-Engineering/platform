@@ -5,7 +5,7 @@ its accounts, projects, guardrails and brand (`config/`), the onboarded-dataset
 registry (`datasets/`), an image built from Jaws's public image, the owner's
 folders, and the callers of Jaws's reusable workflows. It is built with
 [Jaws](https://github.com/Jaws-Platform/jaws). Its releases only tag versions
-and ship nothing until plan 07's enabling release. Coding agents should read
+until plan 07's takeover. Coding agents should read
 [AGENTS.md](AGENTS.md).
 
 ## Local development setup
@@ -101,7 +101,7 @@ CI runs these jobs on every pull request, and all of them are required on
 | `billing-export` | `owner/billing-export/`: the same |
 | `platform / Platform check` | Jaws's `platform-ci.yml`: builds the pull request's image, the candidate, and runs `jaws platform check` in it. The pins name one Jaws release, and each caller's identity is the configuration's |
 
-The `platform` job's plans, `platform / Terraform plan` and the rest, fail or skip at their credentials until plan 07's enabling release, and none of them is a required check.
+The `platform` job's `platform / Terraform plan` and `platform / Data access plan` are required too, and the platform's roles trust the hub. Its `platform / Monitoring plan` isn't required: it skips green, with a notice, when it can't assume its role.
 
 ## Issues
 

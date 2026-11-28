@@ -19,9 +19,10 @@ REPO="${1:-JWall-Engineering/platform}"
 IS_TEMPLATE="${IS_TEMPLATE:-false}"
 
 # The jobs every pull request must pass: ci.yml's own, then the checks of its
-# `platform` job, which calls Jaws's platform-ci.yml. Plan 07 adds its plans,
-# `platform / Terraform plan` and the rest.
-REQUIRED_CHECKS=(commitlint pr-title commitlint-rules tests owner-access billing-export "platform / Platform check")
+# `platform` job, which calls Jaws's platform-ci.yml: its check and the two plans
+# that fail rather than skip when a role can't be assumed. `platform / Monitoring
+# plan` isn't required: it skips green, with a notice, when it can't assume its role.
+REQUIRED_CHECKS=(commitlint pr-title commitlint-rules tests owner-access billing-export "platform / Platform check" "platform / Terraform plan" "platform / Data access plan")
 
 echo "==> Merge methods, squash commit format, auto-delete head branches ($REPO)"
 gh api -X PATCH "repos/$REPO" \

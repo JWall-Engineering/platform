@@ -216,9 +216,10 @@ jobs:
   # Jaws's platform-ci.yml, at the Dockerfile's tag: it builds the pull request's
   # image, the candidate, and runs `jaws platform check` in it, then plans every
   # stack and project with it. Its checks read `platform / <job name>`, and
-  # `platform / Platform check` is required. Until plan 07's enabling release,
-  # `platform / Terraform plan` and `platform / Data access plan` fail at their
-  # credentials, and aren't required. An edit changes only the title or the
+  # `platform / Platform check`,
+  # `platform / Terraform plan` and `platform / Data access plan` are required.
+  # `platform / Monitoring plan` isn't: it skips green when it can't assume its
+  # role. An edit changes only the title or the
   # body, so it skips them all.
   platform:
     if: github.event.action != 'edited'

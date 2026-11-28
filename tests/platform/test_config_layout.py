@@ -4,11 +4,11 @@ configuration that doesn't is reported without its values."""
 from __future__ import annotations
 
 import copy
+from collections.abc import Callable, Iterable
 from pathlib import Path
 
 import pytest
 import yaml
-from jaws.errors import ConfigError
 from jaws.settings import load_document, load_settings
 
 from tests.conftest import PLATFORM_CONFIG_DIR, owner_values, platform_document, platform_settings
@@ -69,6 +69,32 @@ def test_the_owner_s_configuration_loads() -> None:
         pytest.fail("config/ onboards no project", pytrace=False)
 
 
+# The report checks plant a text in an error. They never re-raise that error, and never
+# fail inside an `except`, where the failure would chain it: either way pytest prints it.
+
+
+def _error_quotes(call: Callable[[], object], texts: Iterable[str]) -> bool:
+    """Whether the error `call` raises quotes one of `texts`: False if it raises none."""
+    # pytest prints the arguments of a frame that raises, and `texts` can be owner values.
+    __tracebackhide__ = True
+    try:
+        call()
+    except Exception as error:
+        return any(text in str(error) for text in texts)
+    return False
+
+
+def _failure(call: Callable[[], object]) -> BaseException | str:
+    """The failure `call` reports, or, if it reports none, what it did instead."""
+    try:
+        call()
+    except pytest.fail.Exception as failure:
+        return failure
+    except Exception:
+        return "let the error through"
+    return "returned instead of failing"
+
+
 def test_a_configuration_that_does_not_load_is_reported_without_its_values(
     tmp_path: Path,
 ) -> None:
@@ -81,16 +107,15 @@ def test_a_configuration_that_does_not_load_is_reported_without_its_values(
     accounts[other]["account_id"] = accounts[primary]["account_id"]
     path = tmp_path / "config.yaml"
     path.write_text(yaml.safe_dump(broken))
-    with pytest.raises(ConfigError) as error:
-        load_settings(path, environ={})
-    if not any(value in str(error.value) for value in values):
+    if not _error_quotes(lambda: load_settings(path, environ={}), values):
         pytest.fail("the error quotes no owner value, so this check proves nothing", pytrace=False)
-    with pytest.raises(pytest.fail.Exception) as failed:
-        platform_settings(path)
-    if leaked := [value for value in values if value in str(failed.value)]:
+    report = _failure(lambda: platform_settings(path))
+    if isinstance(report, str):
+        pytest.fail(f"platform_settings {report}", pytrace=False)
+    if leaked := [value for value in values if value in str(report)]:
         pytest.fail(f"the report holds {len(leaked)} owner values", pytrace=False)
     # pytest prints a chained error with the failure, and the ConfigError quotes values.
-    if failed.value.__context__ is not None or failed.value.__cause__ is not None:
+    if report.__context__ is not None or report.__cause__ is not None:
         pytest.fail("the report chains the ConfigError, which pytest prints", pytrace=False)
 
 
@@ -101,16 +126,15 @@ def test_a_configuration_that_does_not_parse_is_reported_without_its_text(
     path = tmp_path / "config.yaml"
     # A second `: ` on one line: PyYAML's error quotes the line it stops at.
     path.write_text(f"aws:\n  primary: {text}: and more\n")
-    with pytest.raises(ConfigError) as error:
-        load_document(path)
-    if text not in str(error.value):
+    if not _error_quotes(lambda: load_document(path), [text]):
         pytest.fail(
             "the error quotes none of the text, so this check proves nothing", pytrace=False
         )
-    with pytest.raises(pytest.fail.Exception) as failed:
-        platform_document(path)
-    if text in str(failed.value):
+    report = _failure(lambda: platform_document(path))
+    if isinstance(report, str):
+        pytest.fail(f"platform_document {report}", pytrace=False)
+    if text in str(report):
         pytest.fail("the report quotes the document's text", pytrace=False)
     # pytest prints a chained error with the failure, and the parser's error quotes the text.
-    if failed.value.__context__ is not None or failed.value.__cause__ is not None:
+    if report.__context__ is not None or report.__cause__ is not None:
         pytest.fail("the report chains the parser's error, which pytest prints", pytrace=False)

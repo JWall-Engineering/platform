@@ -30,6 +30,17 @@ npm ci && npm test
 shellcheck scripts/apply-repo-settings.sh scripts/test-commitlint.sh
 ```
 
+The hub's own tests run on the Jaws release the `Dockerfile` pins. Clone that release once, then run them under its environment:
+
+```sh
+git clone --depth 1 --branch <tag> https://github.com/Jaws-Platform/jaws.git .jaws-tool   # <tag> is the Dockerfile's FROM tag
+uv run --project .jaws-tool --locked ruff format --check tests
+uv run --project .jaws-tool --locked ruff check tests
+uv run --project .jaws-tool --locked pytest
+```
+
+`.jaws-tool/` is git-ignored. Set `JAWS_SOURCE` to use a checkout elsewhere.
+
 ## Commits
 
 Each commit message is a **single-line** Conventional Commit with a type and a scope:
@@ -85,6 +96,7 @@ CI runs these jobs on every pull request, and all of them are required on
 | `commitlint` | Every commit in the range `base..head`, so rebase-merged commits are all checked |
 | `pr-title` | The title passes the same commitlint config as a commit, scope included |
 | `commitlint-rules` | Unit tests for the local rules, the scopes table, and the fixture messages |
+| `tests` | The hub's tests (`tests/`), run on the Jaws release the `Dockerfile` pins |
 
 The plan jobs added later fail or skip at their credentials until plan 07's enabling release, and none of them is a required check.
 

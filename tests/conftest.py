@@ -30,6 +30,11 @@ LOGO = (
 #: JWall Engineering's brand (config/tool.yaml): the header of every comment, and the
 #: first word of the site checks' names (D2).
 BRAND = {"name": "JWall Engineering", "mark": LOGO, "check_prefix": "jwall"}
+#: The client IDs of the hub's Apps (hand-off H2), which aren't secret, so the callers spell
+#: them: the comments App posts the plan and preview comments, and the upgrades App opens
+#: the Jaws upgrade. Only their keys are secrets.
+COMMENTS_APP_CLIENT_ID = "Iv23lipt0V4F8n622CVS"
+UPGRADES_APP_CLIENT_ID = "Iv23liIAx2jIM3Uq7nMC"
 #: How a check reports a configuration that does not load: never with the error's own
 #: text, which can quote the configuration's values.
 NOT_LOADED = (
@@ -46,6 +51,7 @@ _PLACEHOLDER_EMAIL = "owner@example.com"
 
 __all__ = [
     "BRAND",
+    "COMMENTS_APP_CLIENT_ID",
     "FROM_PATTERN",
     "HUB",
     "JAWS_SOURCE",
@@ -54,6 +60,7 @@ __all__ = [
     "NOT_PARSED",
     "PLATFORM_CONFIG_DIR",
     "REPO_ROOT",
+    "UPGRADES_APP_CLIENT_ID",
     "WORKFLOWS",
     "hcl_values",
     "jaws_workflow",

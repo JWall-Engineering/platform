@@ -13,8 +13,14 @@ import yaml
 from tests.conftest import FROM_PATTERN, REPO_ROOT, WORKFLOWS, workflow
 from tests.platform.test_config_layout import _error_quotes, _failure
 
-#: The platform checks the required list holds besides ci.yml's jobs; Task 5 fills it.
-REQUIRED_PLATFORM_CHECKS: list[str] = []
+#: The checks of ci.yml's `platform` job, which calls Jaws's platform-ci.yml, that the
+#: required list holds besides ci.yml's own jobs. Plan 07 adds the plans.
+REQUIRED_PLATFORM_CHECKS = ["platform / Platform check"]
+#: ci.yml's concurrency group: one per pull request and kind of event (ruling P6-R2).
+CI_GROUP = (
+    "ci-${{ github.event.pull_request.number }}-"
+    "${{ github.event.action == 'edited' && 'edited' || 'code' }}"
+)
 
 _CALL = re.compile(r"^\s*-?\s*uses: Jaws-Platform/jaws/\.github/workflows/[^@/]+@\S+\s*$")
 
@@ -86,6 +92,15 @@ def test_a_workflow_that_does_not_parse_is_reported_by_its_name_alone(tmp_path: 
     # pytest prints a chained error with the failure, and the parser's error quotes the text.
     if report.__context__ is not None or report.__cause__ is not None:
         pytest.fail("the report chains the parser's error, which pytest prints", pytrace=False)
+
+
+def test_an_edit_never_runs_or_cancels_the_platform_s_checks() -> None:
+    """An edit changes a pull request's title or body: it re-runs the title check, but the
+    `platform` job skips it, and its runs have their own group, so it never cancels a code run's
+    checks and plans."""
+    document = workflow(WORKFLOWS / "ci.yml")
+    assert document["jobs"]["platform"].get("if") == "github.event.action != 'edited'"
+    assert document["concurrency"] == {"group": CI_GROUP, "cancel-in-progress": True}
 
 
 def test_every_ci_job_is_a_required_check() -> None:

@@ -37,3 +37,6 @@ dist/
 
 # the hub's checkout of the jaws tool (Task 2)
 .jaws-tool/
+
+# GitHub App keys: the owner handles them next to this public repository
+*.pem

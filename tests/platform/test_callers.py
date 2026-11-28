@@ -159,6 +159,26 @@ def _events(on: object) -> set[str]:
     return {str(event) for event in on} if isinstance(on, list | dict) else set()
 
 
+def _refused_triggers(document: dict[str, Any]) -> list[str]:
+    """The events a hub workflow may not run on: both run with the base repository's secrets."""
+    return sorted(_events(document.get("on")) & {"pull_request_target", "workflow_run"})
+
+
+def _unmasked_accounts(workflows: Path) -> list[str]:
+    """Each workflow with lines that hold twelve digits in a row but aren't a caller's rendered
+    `account-id` line, as `file: count`. Names and counts only: never a line."""
+    __tracebackhide__ = True
+    holds_account = re.compile(r"(?<![0-9A-Za-z])[0-9]{12}(?![0-9A-Za-z])")
+    rendered = re.compile(r'^ *account-id: "[0-9]{12}"$')
+    found = []
+    for path in sorted(workflows.glob("*.yml")):
+        lines = path.read_text().splitlines()
+        count = sum(1 for line in lines if holds_account.search(line) and not rendered.match(line))
+        if count:
+            found.append(f"{path.name}: {count}")
+    return found
+
+
 def _groups(document: dict[str, Any]) -> set[str]:
     """The concurrency groups a workflow and its jobs hold, whether each `concurrency` is a
     string or a mapping. Spaces are dropped, so `${{ x }}` and `${{x}}` are one group."""
@@ -283,7 +303,7 @@ def test_a_wrong_identity_is_reported_without_its_values(tmp_path: Path) -> None
     if not caller.is_file():
         pytest.fail(".github/workflows/site-plan.yml is missing", pytrace=False)
     text, count = re.subn(
-        r'^( *account-id: )"[0-9]{12}"', r'\1"000000000000"', caller.read_text(), flags=re.M
+        r'^( *account-id: )"[0-9]{12}"', r'\1"' + "0" * 12 + '"', caller.read_text(), flags=re.M
     )
     if count != 1:
         pytest.fail(f"site-plan.yml holds {count} rendered accounts, not one", pytrace=False)
@@ -320,16 +340,62 @@ def test_the_platform_s_apps_are_spelled_once() -> None:
 
 
 def test_no_workflow_runs_on_pull_request_target_or_inherits_secrets() -> None:
-    """Review Focus 5, on the parsed YAML: a comment may name either."""
+    """Review Focus 5, on the parsed YAML: a comment may name any of them."""
     for path in _hub_workflows():
         document = workflow(path)
-        if "pull_request_target" in _events(document.get("on")):
-            pytest.fail(f"{path.name} runs on pull_request_target", pytrace=False)
+        if refused := _refused_triggers(document):
+            pytest.fail(f"{path.name} runs on {', '.join(refused)}", pytrace=False)
         if document.get("permissions") != {}:
             pytest.fail(f"{path.name}'s top-level permissions aren't {{}}", pytrace=False)
         for job_id, job in (document.get("jobs") or {}).items():
             if isinstance(job, dict) and job.get("secrets") == "inherit":
                 pytest.fail(f"{path.name}: job {job_id} inherits secrets", pytrace=False)
+
+
+@pytest.mark.parametrize(
+    "on",
+    [
+        "workflow_run",
+        ["push", "workflow_run"],
+        {"workflow_run": {"workflows": ["ci"], "types": ["completed"]}},
+        {"pull_request_target": None},
+    ],
+)
+def test_the_trigger_guard_refuses_workflow_run_and_pull_request_target(on: object) -> None:
+    """`workflow_run` runs with the base repository's secrets after a fork's run, like
+    `pull_request_target`: the guard refuses both, as a string, a list or a mapping."""
+    if not _refused_triggers({"on": on}):
+        pytest.fail("the guard lets a fork-run trigger through", pytrace=False)
+    if _refused_triggers({"on": {"push": None, "pull_request": None}}):
+        pytest.fail("the guard refuses push and pull_request", pytrace=False)
+
+
+def test_the_scan_for_unmasked_accounts_fails_on_planted_numbers(tmp_path: Path) -> None:
+    """The scan reports a file and a count, whatever hides the number: a flow-style `with`, a
+    single quote, a comment, a second run on the account's line. A commit's SHA isn't one."""
+    twelve = "0" * 12
+    sha = "a" * 40
+    planted = {
+        "flow.yml": f'    with: {{role: x, account-id: "{twelve}"}}\n',
+        "single.yml": f"        account-id: '{twelve}'\n",
+        "comment.yml": f'        account-id: "{twelve}" # {twelve}\n',
+        "second.yml": f'        account-id: "{twelve}"\n        arn: aws:iam::{twelve}:role/x\n',
+        "ok.yml": f'        account-id: "{twelve}"\n      - uses: a/b@{sha}\n',
+    }
+    for name, text in planted.items():
+        (tmp_path / name).write_text(text)
+    expected = ["comment.yml: 1", "flow.yml: 1", "second.yml: 1", "single.yml: 1"]
+    if (found := _unmasked_accounts(tmp_path)) != expected:
+        pytest.fail(f"the scan found {found}, not {expected}", pytrace=False)
+    if any(twelve in line for line in found):
+        pytest.fail("the scan's report holds a planted number", pytrace=False)
+
+
+def test_every_twelve_digit_line_in_the_workflows_is_a_rendered_account() -> None:
+    """The mask hides only `account-id: "<12 digits>"` lines, so every other line with twelve
+    digits in a row would show an account. Reports a file and a count, never a line."""
+    if problems := _unmasked_accounts(WORKFLOWS):
+        pytest.fail("; ".join(problems), pytrace=False)
 
 
 def test_the_upgrade_runs_hourly_and_never_overlaps() -> None:

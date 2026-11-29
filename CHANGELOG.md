@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/JWall-Engineering/platform/compare/v0.2.1...v0.3.0) (2026-11-29)
+
+
+### Features
+
+* **workflows:** apply the platform from the hub ([#17](https://github.com/JWall-Engineering/platform/issues/17)) ([a8140f7](https://github.com/JWall-Engineering/platform/commit/a8140f75a7c52dc90ca4f66c6f78c13909e110fd))
+
 ## [0.2.1](https://github.com/JWall-Engineering/platform/compare/v0.2.0...v0.2.1) (2026-11-28)
 
 

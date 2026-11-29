@@ -1,0 +1,47 @@
+name: Release
+
+# The hub's release: Jaws's platform-release.yml, at the Dockerfile's tag. It
+# replaced release-please.yml at the takeover, with the same config and
+# manifest. Every push to main runs Release Please, which opens or updates the
+# release pull request. Merging that pull request is the deliberate,
+# human-reviewed act that releases: in the hub's prod environment, the release
+# builds the image as sha-<commit>, applies the foundation, moves the image's
+# current tag and then the live branch, and applies monitoring. So merge it
+# between 08:00 and 24:00 MT: the monitoring node is stopped from 00:00 to
+# 08:00, and a release then replaces it. README.md, "Releases and rollbacks",
+# says more.
+#
+# Release Please runs as the release App, jwall-engineering-releases[bot],
+# with the organization's secrets RELEASE_BOT_CLIENT_ID and
+# RELEASE_BOT_PRIVATE_KEY. live moves as the deployments App, JWall Engineering
+# Deployments, live's only bypass actor. Its client ID is a literal, since it
+# isn't secret, and its key is LIVE_APP_PRIVATE_KEY, a secret of prod alone,
+# passed under that same name: that is how a prod secret reaches the job that
+# runs there.
+#
+# Jaws's jobs hold the concurrency group platform-release, so this holds none:
+# a caller that held it would wait on itself. Nor does it hold a group of its
+# own: every push runs it, so a push could cancel a pending release.
+
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  release:
+    permissions:
+      contents: read
+      id-token: write # the infra and monitoring apply roles, through OIDC
+    uses: Jaws-Platform/jaws/.github/workflows/platform-release.yml@v0.84.0
+    with:
+      platform-image: jaws-platform
+      account-id: "570327089884"
+      name-root: jaws
+      # The deployments App, which moves live. Its client ID isn't secret.
+      live-app-client-id: Iv23liiV6LTuxvOs9b19
+    secrets:
+      RELEASE_BOT_CLIENT_ID: ${{ secrets.RELEASE_BOT_CLIENT_ID }}
+      RELEASE_BOT_PRIVATE_KEY: ${{ secrets.RELEASE_BOT_PRIVATE_KEY }}
+      LIVE_APP_PRIVATE_KEY: ${{ secrets.LIVE_APP_PRIVATE_KEY }} # prod's, under the same name

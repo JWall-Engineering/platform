@@ -1,0 +1,32 @@
+name: Sweep
+
+# The data-access reconcile: Jaws's platform-sweep.yml, at the Dockerfile's
+# tag, every fifteen minutes and by dispatch. It runs the build the hub image's
+# current tag names, in the hub's prod environment, and from main only: a run
+# from any other branch skips. It binds and grants each agreed handshake on
+# every onboarded dataset (datasets/): it plans first, and applies exactly what
+# its plan found, so a failed apply is retried and drift undone by the next
+# sweep. jaws's own sweep stopped first, at the takeover, so exactly one
+# sweeper runs. README.md, "By-hand applies and the sweep", says more.
+#
+# Jaws's job holds the concurrency group data-access-sweep, and never cancels a
+# sweep in progress, so this holds none: GitHub cancels a caller that holds the
+# group of a job it calls, as a deadlock, and no sweep would ever run.
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch: {}
+
+permissions: {}
+
+jobs:
+  sweep:
+    permissions:
+      contents: read
+      id-token: write # the data-access apply role, through OIDC
+    uses: Jaws-Platform/jaws/.github/workflows/platform-sweep.yml@v0.84.0
+    with:
+      platform-image: jaws-platform
+      account-id: "570327089884"
+      name-root: jaws

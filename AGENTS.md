@@ -3,10 +3,12 @@
 This repository is the hub of JWall Engineering's platform: `config/` (accounts,
 projects, guardrails, brand), `datasets/`, the image built from Jaws's public
 image, the owner's folders in `owner/`, and the callers of Jaws's reusable
-workflows. Its releases tag versions and ship nothing until plan 07. Its
-required checks are `commitlint`, `pr-title`, `commitlint-rules`, `tests`,
-`owner-access`, `billing-export` and `platform / Platform check`; run
-`npm ci && npm test` before opening a pull request.
+workflows. Its releases apply the platform (README.md, "Releases and
+rollbacks"). Its required checks are `commitlint`, `pr-title`,
+`commitlint-rules`, `tests`, `owner-access`, `billing-export`,
+`platform / Platform check`, `platform / Terraform plan` and
+`platform / Data access plan`; run `npm ci && npm test` before opening a pull
+request.
 
 This file restates the repository conventions for coding agents. The
 human-facing version, with setup details, is [CONTRIBUTING.md](CONTRIBUTING.md);
@@ -33,6 +35,13 @@ the full standard is the
   authored by `jwall-engineering-releases[bot]`, the organization's own app.
   Do not create tags or releases by hand, and do not edit `CHANGELOG.md`,
   `version.txt` or `.release-please-manifest.json`.
+- **Merging the release pull request applies the platform**, between 08:00
+  and 24:00 MT: `release.yml` builds the image, applies the foundation, moves
+  `current` and `live`, and applies monitoring. The monitoring node is stopped
+  from 00:00 to 08:00, and a release then replaces it. The owner merges it.
+- **Never dispatch `rollback.yml`, `bot-apply.yml`, `databricks-apply.yml` or
+  `sweep.yml`.** Each changes production at once, since `prod` gates only on
+  `main`. They are the owner's.
 - **Keep a branch up to date by rebasing it**, never by merging `main` in: a
   merge commit fails commitlint.
 - **Never run `scripts/apply-repo-settings.sh`.** It is the owner's. Never
@@ -46,7 +55,7 @@ the full standard is the
 - A check that compares owner values fails with `pytest.fail(<a file, field or count>, pytrace=False)`, never a bare `assert`, whose report prints both sides.
 - Run pytest with `-q`, never `-v`: test IDs can carry values. Never pass `-l`, `--showlocals` or `--tb=long`: the default is `--tb=short` (`pyproject.toml`), and the others print a raising helper's arguments.
 - Read CI by its conclusions only: `gh pr checks`, or `gh run view <id> --json jobs --jq '.jobs[]|[.name,.conclusion]|@tsv'`. Never run `gh run view` without `--json`, and never read a `platform / ...` job's `--log` or `--log-failed`, its step summary or its plan comment: Jaws never masks the account, so their step headers, annotations and, from plan 07, ARNs spell it. For a failing `platform / Platform check`, read only its steps' conclusions, never its output: `platform check --root` quotes both values on a disagreement.
-- Read an upgrade or bump pull request with `gh pr diff --name-only`, or through the mask. Never run `gh pr diff` or `git diff` in full over it: a bump changes the `uses:` line of five callers whose `account-id` sits three lines below, inside the default context.
+- Read an upgrade or bump pull request with `gh pr diff --name-only`, or through the mask. Never run `gh pr diff` or `git diff` in full over it: a bump changes the `uses:` line of ten callers whose `account-id` sits three lines below, inside the default context.
 - Silence `terraform validate` and tflint, and keep only `terraform test`'s last line: their errors and findings quote the source.
 - Send the stderr of a `docker run` that reads the configuration nowhere: a configuration error can quote values.
 - Never open or list a folder that holds an App's key. The keys are the owner's.
@@ -79,9 +88,13 @@ the owner applies, from their own shell ([owner/README.md](owner/README.md)).
 
 ## The callers
 
-The six project-facing callers in `.github/workflows/` (README.md, "For project
-teams") call Jaws's workflows as the platform. The five that run the image
-spell the platform's account ID, as the literal `account-id`.
+The callers in `.github/workflows/` call Jaws's workflows as the platform: the
+hub's own, `ci.yml`, `upgrade.yml` and the five applying callers, `release.yml`,
+`rollback.yml`, `bot-apply.yml`, `databricks-apply.yml` and `sweep.yml`
+(README.md, "Releases and rollbacks" and "By-hand applies and the sweep"), and
+the six project-facing callers (README.md, "For project teams"). Ten spell the
+platform's account ID, as the literal `account-id`: the five applying callers,
+and the five project-facing callers that run the image.
 
 - Never display a caller. Read one only through the mask, which hides the
   account:
@@ -96,8 +109,8 @@ spell the platform's account ID, as the literal `account-id`.
   `account-id` as `"__ACCOUNT_ID__"`, then render the account in from the
   image, without printing it, and only when it is twelve digits: if `config env`
   fails, every caller would get `account-id: ""`. The counts must show no
-  placeholder, one rendered account in each caller that runs the image, and as
-  many lines with twelve digits in a row (the third count), so the mask hides
+  placeholder, one rendered account in each caller that spells the account, and
+  as many lines with twelve digits in a row (the third count), so the mask hides
   every account:
 
   ```sh

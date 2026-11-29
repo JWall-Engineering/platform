@@ -1,0 +1,49 @@
+name: Bot apply
+
+# Applies a bot or research project's stack (stacks/bot) by hand: Jaws's
+# platform-bot-apply.yml, at the Dockerfile's tag. It runs the build the hub
+# image's current tag names, in the hub's prod environment, so run it from
+# main. Run it after reading the bot plan comment, while the bot is idle: a
+# change to the instance's AMI, type or user data replaces the instance and
+# ends the game in progress. That is why it is not chained to a release.
+# README.md, "By-hand applies and the sweep", says more.
+#
+# Jaws's job holds the concurrency group bot-apply-<project>, so this holds
+# none: a caller that held it would wait on itself.
+
+on:
+  workflow_dispatch:
+    inputs:
+      project:
+        description: The bot or research project to apply (the platform's configuration). The first step refuses the platform's own stacks.
+        required: true
+        type: string
+      destroy:
+        description: Destroy the stack instead (the records, dataset and task results buckets and the secret are kept).
+        required: false
+        type: boolean
+        default: false
+      consumer-ref:
+        description: >-
+          A branch, tag or commit of the bot's repository to read its project file
+          from. Empty reads its default branch. For a file that is not on the
+          default branch (yet, or any more): a project being renamed.
+        required: false
+        type: string
+        default: ""
+
+permissions: {}
+
+jobs:
+  apply:
+    permissions:
+      contents: read
+      id-token: write # the project's apply role, through OIDC
+    uses: Jaws-Platform/jaws/.github/workflows/platform-bot-apply.yml@v0.84.0
+    with:
+      platform-image: jaws-platform
+      account-id: "570327089884"
+      name-root: jaws
+      project: ${{ inputs.project }}
+      destroy: ${{ inputs.destroy }}
+      consumer-ref: ${{ inputs.consumer-ref }}

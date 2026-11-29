@@ -10,7 +10,7 @@ JWall Engineering's platform configuration, its image of Jaws, and the workflows
 
 ## The configuration
 
-`config/` is the platform's configuration: its accounts, projects, guardrails and brand. `datasets/` is the registry of onboarded datasets. Both are `jaws`'s at the pinned release, copied whole. `config/` adds the hub's own lines: the `brand` section, and the hub's identity in `platform`. That identity is this repository, trusted second after `jaws`, and its image, `jaws-platform`.
+`config/` is the platform's configuration: its accounts, projects, guardrails and brand. `datasets/` is the registry of onboarded datasets. Both began as `jaws`'s, copied whole. `config/` adds the hub's own lines: the `brand` section, and the hub's identity in `platform`. That identity is this repository, trusted second after `jaws`, and its image, `jaws-platform`.
 
 Each section lives in one file. Workflows and scripts read some sections from their file, so a section moves only with its readers:
 
@@ -28,12 +28,7 @@ Each section lives in one file. Workflows and scripts read some sections from th
 
 `SECTION_FILES` in `tests/platform/test_config_layout.py` holds this table. The tests check that every section is in its file, and that the pinned Jaws release loads the whole.
 
-**The freeze.** Until plan 07's takeover, `config/` and `datasets/` don't change, here or in `jaws`.
-
-- Every section is `jaws`'s at the pinned release, except `brand` and the hub's `platform` lines, and `datasets/` is `jaws`'s byte for byte.
-- `tests/platform/test_freeze.py` checks both, and an upgrade PR re-runs it at its new tag. A failure names the section, or a count of files.
-- The one exception is plan 07's enabling release, which adds the hub's `platform` lines to `jaws`'s copy.
-- Pin bumps aren't configuration, so they carry on.
+**The freeze is over.** Until the takeover, `config/` and `datasets/` stayed `jaws`'s at the pinned release. The hub's first release ended it, and the hub now applies the platform. So every change to either is a hub pull request, which the release after its merge applies ("Releases and rollbacks"). `jaws`'s copy is never edited again, and its cleanup deletes it.
 
 **Who edits it.** A person edits a configuration file, by hand. An agent never prints one, since the files hold the owner's account IDs and other identifying values. It copies whole directories and checks them by tree hash. Its checks' failures name a file, a field or a count, never a value.
 
@@ -44,6 +39,30 @@ The `Dockerfile` builds JWall Engineering's image of Jaws: the pinned Jaws relea
 It is published as `jaws-platform` in the platform account, which plan 07's enabling release created. Its tags are `sha-<commit>` and `current`.
 
 Its pin, the `FROM` line's tag and digest, moves only with every workflow pin, in one commit: by the upgrade PR, or by the owner's by-hand bump. Never bump one pin alone.
+
+## Releases and rollbacks
+
+`release.yml` calls Jaws's `platform-release.yml` on every push to `main`. It replaced `release-please.yml` at the takeover, with the same config and manifest.
+
+- **The release PR.** Each push runs Release Please as the release App, JWall Engineering Releases, which opens or updates the release pull request. A `feat` or a `fix` cuts a release, and so does a Jaws upgrade, which commits as `fix(deps)`.
+- **Merging the release PR applies the platform,** so merge it between 08:00 and 24:00 MT: the monitoring node is stopped from 00:00 to 08:00, and a release then replaces it. In the `prod` environment, one job at a time, the release:
+  1. builds the release commit's image and pushes it to `jaws-platform` as `sha-<commit>`;
+  2. applies the foundation with that build (`Terraform apply`);
+  3. moves the image's `current` tag to the build;
+  4. moves the `live` branch, which projects call the hub at, to the release commit, as the deployments App, JWall Engineering Deployments, `live`'s only bypass actor;
+  5. applies monitoring with the build (`Monitoring apply`), once the foundation's apply has succeeded, whatever the moves did.
+- **A failed job** is re-run from the run's page, with "Re-run failed jobs". Re-running all the jobs would run Release Please again, which then releases nothing, and the rest would skip. A re-run reuses the build its first attempt pushed. Once a newer release is live, a re-run of an older one stops before it changes anything, so re-run failed releases newest first, or roll back.
+- **A rollback** goes back to one of the last ten releases, whose builds the image keeps. Run `rollback.yml` on `main`, in the Actions tab or with `gh workflow run rollback.yml --ref main -f commit=<the release commit's full SHA>`. It moves `live` back to the commit, by force, then `current` to that commit's build. It applies nothing: to undo what a release applied, release a fix. From their next start, the sweep and the by-hand applies run the older build, so the next sweep re-applies the older configuration's data access.
+- **The deployments App's key,** `LIVE_APP_PRIVATE_KEY`, is a secret of `prod` alone, which deploys only from `main`. The release and the rollback pass it under that name, and the App's client ID as a literal.
+
+## By-hand applies and the sweep
+
+Three more callers run the image outside a release, in `prod`, with the build its `current` tag names. Each runs in its Jaws workflow's concurrency group, `bot-apply-<project>`, `databricks-apply-<project>` or `data-access-sweep`: two runs for one project, or two sweeps, never overlap, and none is cancelled once it runs.
+
+- **`bot-apply.yml`** applies a bot or research project's stack, named by `project`, or destroys it with `destroy` (its records, dataset and task results buckets and its secret are kept). `consumer-ref` reads the project's file from another branch, tag or commit of its repository, for a project being renamed. Run it after reading the bot plan comment, while the bot is idle: a change to the instance's AMI, type or user data replaces the instance and ends the game in progress.
+- **`databricks-apply.yml`** applies a Databricks project's two stacks, named by `project`. Its `action` is `apply`, the default, `destroy`, or `doctor`, which runs the read-only checks and changes nothing. Run it after reading the Databricks plan comment. Re-running after a partial apply is safe.
+- **`sweep.yml`** is the data-access reconcile, every fifteen minutes and when dispatched: it binds and grants each agreed handshake on every onboarded dataset. It plans, then applies exactly what its plan found, so the next sweep retries a failed apply and undoes drift. It runs from `main` only, and it replaced `jaws`'s sweep at the takeover, so exactly one sweep runs.
+- **Run the two applies on `main`,** in the Actions tab or with `gh workflow run bot-apply.yml --ref main -f project=<project>`: `prod` deploys only from `main`. Both refuse the platform's own stacks.
 
 ## The owner's folders
 
@@ -60,8 +79,8 @@ Its pin, the `FROM` line's tag and digest, moves only with every workflow pin, i
 
 A project runs on the platform through the hub's copies of Jaws's workflows, in `.github/workflows/`. Each calls Jaws's workflow of the same name, at the release the `Dockerfile` pins, with what the platform supplies.
 
-- **Onboarding** is a hub pull request that adds the project to `config/projects.yaml`, after the freeze.
-- **Calling the hub.** Once a project has switched to the hub (plan 07), it calls `JWall-Engineering/platform/.github/workflows/<name>.yml@live`, where `live` is the branch the hub's release moves. It names no Jaws version: the hub moves every call of Jaws's workflows with its image, as "Upgrading Jaws" says.
+- **Onboarding** is a hub pull request that adds the project to `config/projects.yaml`.
+- **Calling the hub.** Once a project has switched to the hub, it calls `JWall-Engineering/platform/.github/workflows/<name>.yml@live`, where `live` is the branch the hub's release moves. It names no Jaws version: the hub moves every call of Jaws's workflows with its image, as "Upgrading Jaws" says.
 - **What each takes, passes on and grants.** A caller offers its Jaws workflow's inputs, but the platform's identity, its comments App's client ID and the role overrides, and passes its outputs on. A called job gets no more permissions than its caller grants, so the project's calling job grants what the hub's does:
 
   | Workflow | Inputs | Secrets | Outputs | Its job grants |
@@ -85,10 +104,11 @@ The hub runs one Jaws release. The `Dockerfile`'s `FROM` tag and digest, and eve
 
 - **The upgrade PR.** Every hour, `upgrade.yml` reads the newest Jaws release from ECR Public. When it's newer than the pin, it opens one pull request from the branch `jaws-upgrade`, titled `fix(deps): upgrade jaws to <tag>`, or updates the open one. That pull request bumps the `Dockerfile` and every pin at once. Its plans run on the candidate, the image the pull request builds, so they show what the upgrade changes everywhere before it merges. `upgrade.yml` can also be dispatched by hand.
 - **Merge it within about two days, and within a day on a busy one.** ECR Public keeps only ten Jaws releases, and `jaws` shipped 12 to 13 on each of 11-16, 11-17 and 11-21.
+- **Then merge its release PR, in the same sitting.** The upgrade commits as `fix(deps)`, so its merge opens or updates the release PR. Merge the upgrade and then its release PR in one sitting, between 08:00 and 24:00 MT. Until that release runs, `main`'s workflow pins name the new Jaws while `current` is still the old build, so the sweep and the by-hand applies would run the new workflow files with the old build.
 - **When the base is gone,** `platform / Platform check` fails with `present`'s error, from Jaws's `platform-base` action, which names the fixes: merge the open upgrade PR, or bump by hand. A bump by hand moves the `FROM` tag and digest and every `Jaws-Platform/jaws/.github/workflows/<file>@` pin together, in one commit.
 - **Never bump one pin alone.** Dependabot ignores every Jaws pin for that reason.
 - **To hold the hub back,** or to keep a pin through a busy day, raise `JAWS_PUBLIC_IMAGE_KEEP` in `Jaws-Platform/jaws`, so ECR Public keeps more releases.
-- **During the freeze,** a release that needs a configuration change waits: the upgrade PR body's advice, to fix the configuration in that pull request, doesn't apply until the takeover. A workflow fix for an upgrade goes on a branch cut from `jaws-upgrade`, in its own pull request: a newer release force-pushes `jaws-upgrade`, so a fix pushed there is lost then. Close the upgrade PR once the fix merges.
+- **A workflow fix for an upgrade** goes on a branch cut from `jaws-upgrade`, in its own pull request: a newer release force-pushes `jaws-upgrade`, so a fix pushed there is lost then. Close the upgrade PR once the fix merges.
 - **An upgrade's ruff.** Ruff is Jaws's: the `tests` job runs it from the pinned release's lock (`ci.yml`'s "Format, lint and test"), so an upgrade can bring a ruff that formats the tests otherwise. Fix it with a format commit, `style(repo): format the tests as jaws <tag>'s ruff does`, on a branch cut from `jaws-upgrade`, in its own pull request, as for a workflow fix.
 - **A candidate's `429`.** The candidate pulls Jaws's base from ECR Public anonymously, and GitHub's runners share their addresses, so `platform / Platform check` can fail with `429 Too Many Requests: Data limit exceeded`. Re-run the failed job.
 - **A stale state lock.** A plan that fails with `Error acquiring the state lock`, while nothing else plans or applies its stack, holds a stale lock. The owner, who holds the production account, clears it as plan 07's owner step OL says, then re-runs the job (ruling 20). `ci.yml` never cancels a run in progress, so a push doesn't leave one.

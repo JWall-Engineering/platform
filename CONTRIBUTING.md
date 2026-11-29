@@ -4,8 +4,8 @@
 its accounts, projects, guardrails and brand (`config/`), the onboarded-dataset
 registry (`datasets/`), an image built from Jaws's public image, the owner's
 folders, and the callers of Jaws's reusable workflows. It is built with
-[Jaws](https://github.com/Jaws-Platform/jaws). Its releases only tag versions
-until plan 07's takeover. Coding agents should read
+[Jaws](https://github.com/Jaws-Platform/jaws). Its releases apply the
+platform. Coding agents should read
 [AGENTS.md](AGENTS.md).
 
 ## Local development setup
@@ -114,14 +114,20 @@ Releases are managed by [Release Please](https://github.com/googleapis/release-p
 - One version for the whole repository (`release-type: simple`), tagged
   `vX.Y.Z`, starting at `v0.1.0`. Release Please owns `CHANGELOG.md` and
   `version.txt`; nobody edits them by hand.
-- On every push to `main`, the `release-please` workflow opens or updates a
-  release pull request authored by `jwall-engineering-releases[bot]`: the
-  **JWall Engineering Releases** GitHub App, owned by the `JWall-Engineering`
-  organization (Contents and Pull requests, read and write). The organization
-  secrets `RELEASE_BOT_CLIENT_ID` and `RELEASE_BOT_PRIVATE_KEY` are its
-  credentials. CI runs on it like any other pull request.
+- On every push to `main`, `release.yml`, which calls Jaws's
+  `platform-release.yml`, opens or updates a release pull request authored by
+  `jwall-engineering-releases[bot]`: the **JWall Engineering Releases** GitHub
+  App, owned by the `JWall-Engineering` organization (Contents and Pull
+  requests, read and write). The organization secrets `RELEASE_BOT_CLIENT_ID`
+  and `RELEASE_BOT_PRIVATE_KEY` are its credentials. CI runs on it like any
+  other pull request.
 - **Merging the Release Please pull request is the deliberate, human-reviewed
   act that releases a version.** Nobody creates tags by hand.
+- **Merging it applies the platform,** so merge it between 08:00 and 24:00 MT.
+  The release builds the image, applies the foundation, moves `current` and
+  `live`, and applies monitoring (README.md, "Releases and rollbacks"). The
+  monitoring node is stopped from 00:00 to 08:00, and a release then replaces
+  it.
 
 | Change | Commit type | Bump |
 |---|---|---|

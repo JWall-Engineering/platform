@@ -113,3 +113,149 @@ The hub runs one Jaws release. The `Dockerfile`'s `FROM` tag and digest, and eve
 - **A candidate's `429`.** The candidate pulls Jaws's base from ECR Public anonymously, and GitHub's runners share their addresses, so `platform / Platform check` can fail with `429 Too Many Requests: Data limit exceeded`. Re-run the failed job.
 - **A stale state lock.** A plan that fails with `Error acquiring the state lock`, while nothing else plans or applies its stack, holds a stale lock. The owner, who holds the production account, clears it as plan 07's owner step OL says, then re-runs the job (ruling 20). `ci.yml` never cancels a run in progress, so a push doesn't leave one.
 - **Only two plans are required.** `platform / Terraform plan` and `platform / Data access plan` are required checks (Dependabot's pull requests skip the Data access plan): the platform's roles trust the hub, so they run for real, and they fail rather than skip when the trust breaks, since a skipped job satisfies a required check. `platform / Monitoring plan` isn't required. A green `platform / Monitoring plan` or project plan may be a skip: Jaws runs "Assume the role" with `continue-on-error` and then skips with a notice or warning, so the job is green when the role can't be assumed. Count the plans that actually ran (their comments), or confirm that no "could not assume" annotation appears, read value-free through `--json`.
+
+## The platform's setup, from jaws
+
+These sections came from jaws's README at the split, and are the platform's to reword.
+
+### Accounts
+
+Everything jaws builds lives in one AWS account, the JWall Engineering
+production account (570327089884). `config/aws.yaml` is the account registry,
+and its `primary` account is that one, with its owner's admin role
+(`admin_role_arn`). The rest of the tool configuration describes what jaws
+builds there: the `jaws` name root (`context.name_root`), the state
+bucket, the image repository and the `jwall.engineering` zone. A run never
+chooses an account, and every workflow builds its role ARNs from
+`jaws config env`.
+
+Each account in the registry has a free-form name, a type (`management`,
+`development`, `staging` or `production`; at most one is `management`) and its
+ID. The registry also records the organization's other two accounts, where
+jaws builds nothing and no run goes:
+
+- **management** (type `management`): AWS Organizations and IAM Identity
+  Center, and with them [owner access](https://github.com/Jaws-Platform/jaws/blob/667686baffc2b027be243cee62da2e479ad8322c/docs/owner-access.md) (the `jwall-admin`
+  profile);
+- **development** (type `development`): reached as the `jaws-dev` profile.
+
+Projects choosing their own environments and accounts from the registry is
+planned ([#294](https://github.com/Jaws-Platform/jaws/issues/294)); today every
+project is built in the primary account.
+
+Two tags are the tool's, never the project file's: every stack the tool
+renders and every task instance it launches gets `Organization` (the GitHub
+organization or user the project is registered under in `config/projects.yaml`;
+`Jaws-Platform` for jaws's own stacks) and `ManagedBy` (`context.managed_by`,
+`JAWS` by default). A project file may not state either, nor any of the
+platform's own tags ([docs/tagging.md](https://github.com/Jaws-Platform/jaws/blob/667686baffc2b027be243cee62da2e479ad8322c/docs/tagging.md)).
+
+Credentials must belong to the primary account, even where the role check
+is skipped (`JAWS_SKIP_ROLE_CHECK`), so a secret or a stack is never written
+into another account by an admin profile left active. The foundation's plan
+stops the same way (`foundation/config.tf`).
+
+### History
+
+- **2026-10-14:** the first foundation, in what is now the organization's
+  management account, adopting the `jwall.engineering` zone from
+  `jwallace145/site`.
+- **2026-11-17:** the production account was bootstrapped.
+- **2026-11-18 to 11-21:** every project moved to production, one at a time,
+  each with a stack in both accounts while it moved: the sites, the Lichess
+  bot, Databricks (rebuilt as a whole), then the research projects with their
+  datasets, each copy audited key, size and ETag. The registrar switched to the
+  production zone on 2026-11-18.
+- **2026-11-21:** the management account was retired: every jaws resource there
+  destroyed and its old data deleted, after a final byte-for-byte check against
+  production (Jaws-Platform/jaws#265). The repository moved from `jwallace145`
+  to the `Jaws-Platform` organization the same day (#253, #259), and the
+  two-account code was removed. Its runbooks are in the git history, under
+  `docs/production-bootstrap.md`, `docs/migration.md` and
+  `docs/management-retirement.md`.
+- **2026-11-22:** `config.yaml` became the `config/` directory, and the project
+  registries moved from `foundation/*.tf` into `config/projects.yaml`, with the
+  accounts in a typed registry, `config/aws.yaml` (#292). Onboarding a project
+  became one change to `config/projects.yaml`; nothing in AWS changed.
+
+### Bootstrap (one time, run locally by the owner with admin credentials)
+
+Only for rebuilding the foundation in an account that has none. The state
+bucket does not exist before the first apply, so the first apply keeps its
+state in a local file and then migrates it into the bucket.
+
+1. **Give the owner admin access to the account** with `owner-access/`
+   ([docs/owner-access.md](https://github.com/Jaws-Platform/jaws/blob/667686baffc2b027be243cee62da2e479ad8322c/docs/owner-access.md)), and put the admin role's ARN
+   (`aws iam list-roles --path-prefix /aws-reserved/sso.amazonaws.com/`) in
+   `config/aws.yaml` as the primary account's `admin_role_arn`. The hardened
+   bucket policies exempt
+   exactly that role: a wrong suffix locks the owner out of the state bucket.
+2. **Ask for the quotas** the task runners need (Running On-Demand Standard
+   and Standard Spot vCPUs, VPCs per Region, and G and VT for GPU profiles).
+3. **Create the GitHub OIDC provider:** `aws iam create-open-id-connect-provider
+   --url https://token.actions.githubusercontent.com --client-id-list
+   sts.amazonaws.com`. The foundation reads it rather than owning it.
+4. **Apply with local state.**
+
+   ```sh
+   cd foundation
+   printf 'terraform {\n  backend "local" {}\n}\n' > backend_override.tf
+   terraform init -reconfigure
+   terraform plan -out=bootstrap.tfplan
+   terraform apply bootstrap.tfplan
+   ```
+
+5. **Migrate the state into the bucket**, then check that a plan says No changes.
+
+   ```sh
+   rm backend_override.tf
+   terraform init -backend-config=backend/prod.hcl -migrate-state
+   rm -f terraform.tfstate terraform.tfstate.backup bootstrap.tfplan
+   terraform plan
+   ```
+
+6. **Record the zone:** `terraform output -raw hosted_zone_id` is `dns.zone_id`
+   in `config/sites.yaml`; the registrar's name servers follow once the zone
+   holds every record.
+7. **Finish the hand-off** listed at the end of this file.
+
+### Owner hand-off
+
+Not automated; these need the owner's credentials or the GitHub UI.
+
+**From the conventions:**
+
+- Add repository secrets `RELEASE_BOT_CLIENT_ID` and `RELEASE_BOT_PRIVATE_KEY` (the full `.pem` contents).
+- Install the `jwallace145-release-bot` GitHub App on this repo with Contents read/write and Pull requests read/write.
+- After the first pull request is merged, run `scripts/apply-repo-settings.sh` to set merge methods, auto-delete of head branches, and the `main` ruleset.
+
+**For this stack:**
+
+- The owner's admin access is IAM Identity Center (`aws sso login --profile jwall-admin`): [docs/owner-access.md](https://github.com/Jaws-Platform/jaws/blob/667686baffc2b027be243cee62da2e479ad8322c/docs/owner-access.md). On a rebuild, follow its console setup, apply `owner-access/`, then put the new role's ARN in the break-glass list.
+
+- Run the bootstrap steps above.
+- Create the GitHub `prod` environment with a deployment branch restriction to `main`.
+- For [Jaws's public image](https://github.com/Jaws-Platform/jaws/blob/667686baffc2b027be243cee62da2e479ad8322c/README.md#jawss-public-image), in this order (the commands are in [release-infra/README.md](https://github.com/Jaws-Platform/jaws/blob/667686baffc2b027be243cee62da2e479ad8322c/release-infra/README.md#run-it)):
+  1. Create the GitHub `publish` environment, restricted to `main` the same way, before anything names it: a job that names a missing environment creates it unprotected, and the publishing role trusts it. Add a tag ruleset on `refs/tags/v*` that restricts creating, updating and deleting tags, with only the release bot's GitHub App (above) allowed to bypass it, so that only Release Please's tags can be published.
+  2. Apply `release-infra/` with the production account's admin profile.
+  3. Set the repository variables `JAWS_PUBLIC_IMAGE` (`repository_uri`, the address under the registry's default alias) and `JAWS_PUBLISH_ROLE_ARN` (`role_arn`) from its outputs. No custom registry alias is requested for now (the owner's decision of 2026-11-27). If one is added later, both aliases keep working, so a published address never breaks.
+  4. Run `scripts/apply-repo-settings.sh` again, so that `Release infrastructure validate, tflint, test` is a required check.
+  5. Watch the next release: it publishes the image, its summary prints the address with the digest, and its prune keeps the newest ten. Check the image anonymously with `docker pull`. To publish sooner, run the Release workflow with the current tag.
+  6. At v1, once Jaws has consumers with maintenance contracts, set `JAWS_PUBLIC_IMAGE_KEEP` to `all`.
+- In each site's repository, set its role ARNs and bucket name as repository variables (from `terraform output projects`). This repository needs none: its workflows derive the foundation's roles from the tool configuration (`config/`). (`AWS_PLAN_ROLE_ARN` and `AWS_APPLY_ROLE_ARN`, set here before v0.47, are no longer read and can be deleted.)
+- Optional, for comments authored by the product rather than `github-actions[bot]`: create a GitHub App for the tool (the owner's is still named **JWall Engineering Infra**; the name shown beside a comment is the app's, and renaming it is the owner's; no webhook; permissions *Pull requests: read and write*; upload an avatar), generate a private key, and install it on this repo and every site repo. In each of those repos set the variable `JAWS_APP_CLIENT_ID` to the app's client ID and the secret `JAWS_APP_PRIVATE_KEY` to the full `.pem` contents, and pass them to the reusable workflows as shown above.
+- Activate cost allocation tags in Billing: `Organization`, `Project`, `Environment`, `Repository`, `ManagedBy`, `Owner`, `Component`, `Purpose`, `Profile` and `Lifecycle` (task instances carry `Purpose=ci-task`, `Profile=cpu|gpu` and `Lifecycle=spot|on-demand`, for the later tag-based cost tooling).
+- For GPU task profiles, raise the EC2 quotas in Service Quotas (us-east-1) as needed: *Running On-Demand G and VT instances* (5 vCPUs today, one `g6.xlarge` at a time) and *All G and VT Spot Instance Requests* (0 today). See [docs/remote-tasks.md](https://github.com/Jaws-Platform/jaws/blob/667686baffc2b027be243cee62da2e479ad8322c/docs/remote-tasks.md#quotas).
+- For bot projects, after the release that creates their roles:
+  - commit the project file and the caller workflow in the bot repository;
+  - run the **Bot apply** workflow;
+  - set the token with `jaws bot secrets set LICHESS_TOKEN`.
+
+  The [guide](https://github.com/Jaws-Platform/jaws/blob/667686baffc2b027be243cee62da2e479ad8322c/docs/lichess-bot.md#owner-setup-once) has the full list.
+- For bot projects with a `task-runner`, after the release that creates the `ci-task` role:
+  - run the **Bot apply** workflow (it creates the launch template and the task results bucket);
+  - add the caller workflow to the bot repository ([docs/remote-tasks.md](https://github.com/Jaws-Platform/jaws/blob/667686baffc2b027be243cee62da2e479ad8322c/docs/remote-tasks.md#the-caller)).
+- For projects with `dataset` components (listed under `datasets` in the project's entry in `config/projects.yaml`), after the release that grants `dataset/*` to their roles: run the **Bot apply** workflow; it creates the buckets ([docs/datasets.md](https://github.com/Jaws-Platform/jaws/blob/667686baffc2b027be243cee62da2e479ad8322c/docs/datasets.md)). A versioned bucket needs the foundation apply that grants `s3:PutBucketVersioning` first.
+- For a new research project, follow the onboarding order in [docs/research-projects.md](https://github.com/Jaws-Platform/jaws/blob/667686baffc2b027be243cee62da2e479ad8322c/docs/research-projects.md#onboarding-a-research-project).
+- For Databricks workspace projects, follow [One-time setup](https://github.com/Jaws-Platform/jaws/blob/667686baffc2b027be243cee62da2e479ad8322c/docs/databricks.md#one-time-setup): the service principal, the IDs and emails in `config/databricks.yaml`, `databricks credentials set`, deleting a pre-existing us-east-1 metastore (only with the owner's go-ahead), then `databricks.enabled: true` there.
+- For the monitoring stack, follow [First-time setup](https://github.com/Jaws-Platform/jaws/blob/667686baffc2b027be243cee62da2e479ad8322c/docs/monitoring.md#first-time-setup): before its first release, the Slack webhooks, `jaws monitoring secrets set` for the Grafana admin and each channel, and the `Campaign` and `Workspace` cost allocation tags; after it, apply `billing-export/` ([docs/billing-export.md](https://github.com/Jaws-Platform/jaws/blob/667686baffc2b027be243cee62da2e479ad8322c/docs/billing-export.md)) and set `monitoring.cost.protect_raw: true` once the first deliveries are checked.

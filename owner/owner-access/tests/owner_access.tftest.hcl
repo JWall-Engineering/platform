@@ -74,14 +74,14 @@ run "is_tagged_as_part_of_jaws" {
 
   assert {
     condition = jsonencode(module.context.tags) == jsonencode({
-      Organization = "Jaws-Platform"
+      Organization = "JWall-Engineering"
       Project      = "jaws"
       Environment  = "prod"
       Repository   = "Jaws-Platform/jaws"
       ManagedBy    = "JAWS"
       Owner        = "jwallace145"
     })
-    error_message = "owner-access is tagged Organization=Jaws-Platform, Project=jaws, Repository=Jaws-Platform/jaws, ManagedBy=JAWS"
+    error_message = "owner-access is tagged Organization=JWall-Engineering, Project=jaws, Repository=Jaws-Platform/jaws, ManagedBy=JAWS"
   }
 }
 

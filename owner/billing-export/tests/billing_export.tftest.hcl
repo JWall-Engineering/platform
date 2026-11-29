@@ -51,7 +51,7 @@ run "is_tagged_as_part_of_the_monitoring_platform" {
 
   assert {
     condition = jsonencode(module.context.tags) == jsonencode({
-      Organization = "Jaws-Platform"
+      Organization = "JWall-Engineering"
       Project      = "monitoring"
       Environment  = "prod"
       Repository   = "Jaws-Platform/jaws"

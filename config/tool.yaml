@@ -7,7 +7,7 @@ context:
   # The Organization tag of this tool's own stacks (the foundation): the GitHub
   # owner of this repository. A project's resources carry its own owner, the key
   # it is registered under in config/projects.yaml.
-  organization: Jaws-Platform
+  organization: JWall-Engineering
   owner: jwallace145
   # The ManagedBy tag the tool stamps on everything it builds; like Organization,
   # the tool's, never a project file's.

@@ -8,7 +8,9 @@ rollbacks"). Its required checks are `commitlint`, `pr-title`,
 `commitlint-rules`, `tests`, `owner-access`, `billing-export`,
 `platform / Platform check`, `platform / Terraform plan` and
 `platform / Data access plan`; run `npm ci && npm test` before opening a pull
-request.
+request. `pr-title` is `pr-title.yml`'s, the only workflow that runs when a pull
+request is edited; `ci.yml` never does, since an edit's run would leave the
+platform checks unreported.
 
 This file restates the repository conventions for coding agents. The
 human-facing version, with setup details, is [CONTRIBUTING.md](CONTRIBUTING.md);

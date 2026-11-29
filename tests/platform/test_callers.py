@@ -595,13 +595,13 @@ def test_the_check_of_a_call_s_interface_fails_on_planted_calls() -> None:
 
 
 def test_the_hub_s_own_calls_keep_their_triggers() -> None:
-    """`platform-ci.yml` reads the pull request, so ci.yml runs on it, and on an edit of its
-    title or body. upgrade.yml's triggers are pinned by the hourly test."""
+    """`platform-ci.yml` reads the pull request, so ci.yml runs on it, but never on an edit of
+    its title or body (pr-title.yml's). upgrade.yml's triggers are pinned by the hourly test."""
     on = workflow(WORKFLOWS / "ci.yml").get("on")
-    expected = {"pull_request": {"types": ["opened", "synchronize", "reopened", "edited"]}}
+    expected = {"pull_request": {"types": ["opened", "synchronize", "reopened"]}}
     if on != expected:
         pytest.fail(
-            "ci.yml doesn't run on a pull request's opened, synchronize, reopened and edited alone",
+            "ci.yml doesn't run on a pull request's opened, synchronize and reopened alone",
             pytrace=False,
         )
 

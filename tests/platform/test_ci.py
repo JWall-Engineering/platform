@@ -23,11 +23,10 @@ REQUIRED_PLATFORM_CHECKS = [
     "platform / Terraform plan",
     "platform / Data access plan",
 ]
-#: ci.yml's concurrency group: one per pull request and kind of event (ruling P6-R2).
-CI_GROUP = (
-    "ci-${{ github.event.pull_request.number }}-"
-    "${{ github.event.action == 'edited' && 'edited' || 'code' }}"
-)
+#: ci.yml's concurrency group: one per pull request (ruling P6-R2).
+CI_GROUP = "ci-${{ github.event.pull_request.number }}"
+#: pr-title.yml's: its own, so a title check never shares a group with a CI run.
+PR_TITLE_GROUP = "pr-title-${{ github.event.pull_request.number }}"
 
 _CALL = re.compile(
     r"^\s*-?\s*uses: Jaws-Platform/jaws/\.github/workflows/[^@/]+@\S+\s*$", re.IGNORECASE
@@ -103,14 +102,29 @@ def test_a_workflow_that_does_not_parse_is_reported_by_its_name_alone(tmp_path: 
         pytest.fail("the report chains the parser's error, which pytest prints", pytrace=False)
 
 
-def test_an_edit_never_runs_or_cancels_the_platform_s_checks() -> None:
-    """An edit changes a pull request's title or body: it re-runs the title check, but the
-    `platform` job skips it, and its runs have their own group, so it never cancels a code run's
-    checks and plans."""
-    document = workflow(WORKFLOWS / "ci.yml")
-    assert document["jobs"]["platform"].get("if") == "github.event.action != 'edited'"
+def test_an_edit_never_runs_ci_and_the_title_check_has_its_own_workflow() -> None:
+    """An edit's run is the newest, and the required platform checks never report in it, so a
+    pull request read as blocked after a body edit (hub PRs #21 and #9). ci.yml never runs on
+    `edited`; pr-title.yml does, holds the `pr-title` job, and has its own concurrency group."""
+    ci = workflow(WORKFLOWS / "ci.yml")
+    types = ci["on"]["pull_request"]["types"]
+    if "edited" in types:
+        pytest.fail("ci.yml triggers on edited", pytrace=False)
+    if [name for name, job in ci["jobs"].items() if "edited" in str(job.get("if", ""))]:
+        pytest.fail("a job of ci.yml has an `if` naming edited", pytrace=False)
+    if "pr-title" in ci["jobs"]:
+        pytest.fail("ci.yml still holds the pr-title job", pytrace=False)
     # From plan 07 its plans take the platform's state locks, and a cancelled plan leaves its lock.
-    assert document["concurrency"] == {"group": CI_GROUP, "cancel-in-progress": False}
+    assert ci["concurrency"] == {"group": CI_GROUP, "cancel-in-progress": False}
+    title = workflow(WORKFLOWS / "pr-title.yml")
+    if "edited" not in title["on"]["pull_request"]["types"]:
+        pytest.fail("pr-title.yml doesn't trigger on edited", pytrace=False)
+    if list(title["jobs"]) != ["pr-title"] or title["jobs"]["pr-title"]["name"] != "pr-title":
+        pytest.fail("pr-title.yml doesn't hold the pr-title job alone", pytrace=False)
+    assert title["jobs"]["pr-title"]["permissions"] == {"contents": "read"}
+    assert title["permissions"] == {}
+    assert title["concurrency"] == {"group": PR_TITLE_GROUP, "cancel-in-progress": False}
+    assert PR_TITLE_GROUP != CI_GROUP
 
 
 def test_every_ci_job_is_a_required_check() -> None:
@@ -118,9 +132,14 @@ def test_every_ci_job_is_a_required_check() -> None:
     matched = re.search(r"^REQUIRED_CHECKS=\((.*?)\)", script, re.MULTILINE)
     assert matched is not None
     required = shlex.split(matched.group(1))
-    jobs = workflow(WORKFLOWS / "ci.yml")["jobs"]
-    runs_steps = [job["name"] for job in jobs.values() if job.get("steps")]
-    assert required == [*runs_steps, *REQUIRED_PLATFORM_CHECKS]
+    runs_steps = [
+        job["name"]
+        for name in ("ci.yml", "pr-title.yml")
+        for job in workflow(WORKFLOWS / name)["jobs"].values()
+        if job.get("steps")
+    ]
+    # The title check moved to pr-title.yml, and its check name is unchanged.
+    assert sorted(required) == sorted([*runs_steps, *REQUIRED_PLATFORM_CHECKS])
 
 
 def test_the_live_tag_is_protected_like_the_live_branch() -> None:

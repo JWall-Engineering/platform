@@ -18,7 +18,8 @@ set -euo pipefail
 REPO="${1:-JWall-Engineering/platform}"
 IS_TEMPLATE="${IS_TEMPLATE:-false}"
 
-# The jobs every pull request must pass: ci.yml's own, then the checks of its
+# The jobs every pull request must pass: ci.yml's own and pr-title.yml's `pr-title`,
+# then the checks of ci.yml's
 # `platform` job, which calls Jaws's platform-ci.yml: its check and the two plans
 # that fail rather than skip when a role can't be assumed. `platform / Monitoring
 # plan` isn't required: it skips green, with a notice, when it can't assume its role.

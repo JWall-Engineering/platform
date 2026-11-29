@@ -183,7 +183,7 @@ def _ids(node: Any) -> set[str]:
 def owner_values(document: Mapping[str, Any]) -> set[str]:
     """The values in a configuration document that identify the owner: jaws's
     `owner_values()` (tests/platform/test_no_owner_values.py), for a given document.
-    Not the vendor's own name, `context.organization`, which stays until the takeover."""
+    Not the vendor's own name, `context.organization`, which is JWall-Engineering's own."""
     __tracebackhide__ = True
     values: set[str] = set()
     for account in document["aws"]["accounts"].values():

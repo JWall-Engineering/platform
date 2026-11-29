@@ -46,14 +46,14 @@ def test_the_brand_is_jwall_engineering_s() -> None:
             pytest.fail(f"brand.{field} is not JWall Engineering's", pytrace=False)
 
 
-def test_the_platform_keeps_its_names() -> None:
-    """The platform's own names and tags stay jaws's until plan 07's takeover."""
+def test_the_platform_keeps_its_names_and_takes_its_organization() -> None:
+    """The platform's own names and tags stay jaws's, bar its organization (D3)."""
     context = platform_settings().context
     if context.name_root != "jaws":
         pytest.fail("context.name_root is not jaws", pytrace=False)
     if context.managed_by != "JAWS":
         pytest.fail("context.managed_by is not JAWS", pytrace=False)
-    if context.organization != "Jaws-Platform":
-        pytest.fail("context.organization is not Jaws-Platform (D3)", pytrace=False)
+    if context.organization != "JWall-Engineering":
+        pytest.fail("context.organization is not JWall-Engineering (D3)", pytrace=False)
     if context.tags != {}:
         pytest.fail(f"context.tags holds {len(context.tags)} tags, not none", pytrace=False)

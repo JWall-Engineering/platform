@@ -1,11 +1,13 @@
 """The hub's callers of Jaws's workflows, at the release the Dockerfile pins.
 
 ci.yml's `platform` checks and plans every pull request, upgrade.yml's `upgrade` opens the Jaws
-upgrade, and the six project-facing callers are what a project calls. Each offers what its Jaws
-workflow takes but the platform's own inputs, passes it through by name, and grants what that
-workflow's jobs ask.
+upgrade, the six project-facing callers are what a project calls, and the five applying callers
+release, roll back, apply by hand and sweep the platform. Each offers what its Jaws workflow
+takes but the platform's own inputs, passes it through by name, and grants what that workflow's
+jobs ask.
 
-Five of the six spell the platform's account ID. So a check that reads a caller fails naming a
+Ten of the hub's thirteen callers spell the platform's account ID: the five project-facing ones
+that run the image, and the five applying ones. So a check that reads a caller fails naming a
 file, a job and a key, never a value, and a helper that takes a caller's document hides its
 frame, whose arguments pytest prints.
 """
@@ -23,6 +25,7 @@ from jaws.settings import Settings
 
 from tests.conftest import (
     COMMENTS_APP_CLIENT_ID,
+    DEPLOYMENTS_APP_CLIENT_ID,
     REPO_ROOT,
     UPGRADES_APP_CLIENT_ID,
     WORKFLOWS,
@@ -59,23 +62,74 @@ JOBS = {
     "remote-task": "task",
     "container-release": "release",
 }
+#: The callers that apply the platform, each calling Jaws's platform-<caller>.yml: the release
+#: on each push to main, the rollback and the two applies by hand, and the sweep.
+APPLYING = ("release", "rollback", "bot-apply", "databricks-apply", "sweep")
+#: Each applying caller's one job.
+APPLYING_JOBS = dict(zip(APPLYING, ("release", "rollback", "apply", "apply", "sweep"), strict=True))
+#: The applying callers run by hand, with what their Jaws workflow takes.
+BY_HAND = ("rollback", "bot-apply", "databricks-apply")
+#: What an applying caller passes as the platform, never as its own input.
+APPLYING_INPUTS = PLATFORM_INPUTS | {"live-app-client-id"}
 #: Every call of a Jaws workflow in the hub, as (workflow, job, the Jaws workflow it calls).
 CALLERS = (
     ("ci.yml", "platform", "platform-ci.yml"),
     ("upgrade.yml", "upgrade", "platform-upgrade.yml"),
     *((f"{name}.yml", job, f"{name}.yml") for name, job in JOBS.items()),
+    *((f"{name}.yml", job, f"platform-{name}.yml") for name, job in APPLYING_JOBS.items()),
 )
-#: The hub's own callers, and the App each passes: its client ID, and its key's secret.
+#: The deployments App, as the release and the rollback pass it to move `live` (D6): its client
+#: ID as a literal, and its key from prod's secret, under the name Jaws's workflows take it by.
+_DEPLOYMENTS_APP = (
+    "live-app-client-id",
+    DEPLOYMENTS_APP_CLIENT_ID,
+    "LIVE_APP_PRIVATE_KEY",
+    "LIVE_APP_PRIVATE_KEY",
+)
+_NO_APP = (None, None, None, None)
+#: The hub's own callers, and the App each passes, as (workflow, job, Jaws workflow, App input,
+#: client ID, Jaws secret, hub secret): the input that takes the App's client ID, that ID, the
+#: secret that takes its key, and the hub's secret that holds the key. The two applies and the
+#: sweep pass no App.
 HUB_CALLERS = (
-    ("ci.yml", "platform", "platform-ci.yml", COMMENTS_APP_CLIENT_ID, "COMMENTS_APP_PRIVATE_KEY"),
+    (
+        "ci.yml",
+        "platform",
+        "platform-ci.yml",
+        "app-client-id",
+        COMMENTS_APP_CLIENT_ID,
+        "app-private-key",
+        "COMMENTS_APP_PRIVATE_KEY",
+    ),
     (
         "upgrade.yml",
         "upgrade",
         "platform-upgrade.yml",
+        "app-client-id",
         UPGRADES_APP_CLIENT_ID,
+        "app-private-key",
         "UPGRADES_APP_PRIVATE_KEY",
     ),
+    ("release.yml", "release", "platform-release.yml", *_DEPLOYMENTS_APP),
+    ("rollback.yml", "rollback", "platform-rollback.yml", *_DEPLOYMENTS_APP),
+    ("bot-apply.yml", "apply", "platform-bot-apply.yml", *_NO_APP),
+    ("databricks-apply.yml", "apply", "platform-databricks-apply.yml", *_NO_APP),
+    ("sweep.yml", "sweep", "platform-sweep.yml", *_NO_APP),
 )
+#: The inputs that take an App's client ID, and the secrets that take an App's key: a caller
+#: names its own App's alone.
+APP_INPUTS = {app for _, _, _, app, _, _, _ in HUB_CALLERS if app is not None}
+APP_KEYS = {key for _, _, _, _, _, key, _ in HUB_CALLERS if key is not None}
+#: The whole `secrets` of the two callers that move `live`: the deployments App's key, prod's,
+#: under its own name, and for the release, Release Please's, the organization's.
+LIVE_SECRETS = {
+    "release": {
+        "RELEASE_BOT_CLIENT_ID": "${{ secrets.RELEASE_BOT_CLIENT_ID }}",
+        "RELEASE_BOT_PRIVATE_KEY": "${{ secrets.RELEASE_BOT_PRIVATE_KEY }}",
+        "LIVE_APP_PRIVATE_KEY": "${{ secrets.LIVE_APP_PRIVATE_KEY }}",
+    },
+    "rollback": {"LIVE_APP_PRIVATE_KEY": "${{ secrets.LIVE_APP_PRIVATE_KEY }}"},
+}
 #: The release's concurrency group: its jobs hold it, so no workflow of the hub may.
 RELEASE_GROUP = "platform-release"
 
@@ -105,12 +159,33 @@ def _jaws_calls(document: dict[str, Any]) -> list[tuple[str, dict[str, Any], str
     return calls
 
 
-def _one_job(name: str) -> tuple[str, dict[str, Any]]:
-    """A project-facing caller's one job, as (job id, job)."""
+def _one_job(name: str, jobs_of: dict[str, str] = JOBS) -> tuple[str, dict[str, Any]]:
+    """A caller's one job, as (job id, job): a project-facing caller's, or with APPLYING_JOBS,
+    an applying caller's."""
     jobs = workflow(WORKFLOWS / f"{name}.yml").get("jobs") or {}
-    if list(jobs) != [JOBS[name]]:
-        pytest.fail(f"{name}.yml's one job is not {JOBS[name]}", pytrace=False)
-    return JOBS[name], jobs[JOBS[name]]
+    if list(jobs) != [jobs_of[name]]:
+        pytest.fail(f"{name}.yml's one job is not {jobs_of[name]}", pytrace=False)
+    return jobs_of[name], jobs[jobs_of[name]]
+
+
+def _offered_problems(offered: dict[str, Any], left: dict[str, Any], *, every: bool) -> list[str]:
+    """Where a caller's offered inputs differ from `left`, what its Jaws workflow takes but the
+    platform's: an input `left` lacks, a required one not offered (with `every`, any one), or one
+    offered with another `type`, `required` or `default` (FIELDS). Each names an input."""
+    __tracebackhide__ = True
+    problems = [f"offers {key}, which Jaws lacks" for key in sorted(set(offered) - set(left))]
+    problems += [
+        f"doesn't offer {key}"
+        for key in sorted(set(left) - set(offered))
+        if every or (left[key] or {}).get("required")
+    ]
+    problems += [
+        f"offers {key} with another {field}"
+        for key in sorted(set(offered) & set(left))
+        for field in FIELDS
+        if (offered[key] or {}).get(field) != (left[key] or {}).get(field)
+    ]
+    return problems
 
 
 def _asked(called: str) -> dict[str, str]:
@@ -269,10 +344,8 @@ def test_each_project_facing_caller_offers_what_jaws_takes_but_the_platform_s(na
     offered = workflow(WORKFLOWS / f"{name}.yml")["on"]["workflow_call"].get("inputs", {})
     taken = jaws_workflow(f"{name}.yml")["on"]["workflow_call"].get("inputs", {})
     left = {k: v for k, v in taken.items() if k not in PLATFORM_INPUTS | ROLE_OVERRIDES}
-    assert set(offered) <= set(left), f"{name}.yml offers an input Jaws {pinned_release()[1]} lacks"
-    assert {k for k, v in left.items() if v.get("required")} <= set(offered)
-    for key, spec in offered.items():
-        assert [spec.get(f) for f in FIELDS] == [left[key].get(f) for f in FIELDS], key
+    if problems := _offered_problems(offered, left, every=False):
+        pytest.fail(f"{name}.yml {'; '.join(problems)}", pytrace=False)
 
 
 @pytest.mark.parametrize("name", PROJECT_FACING)
@@ -325,24 +398,106 @@ def test_each_caller_grants_exactly_what_its_jaws_jobs_ask(
 
 
 @pytest.mark.parametrize(
-    ("name", "job_id", "called", "client_id", "key"), HUB_CALLERS, ids=["ci", "upgrade"]
+    ("name", "job_id", "called", "app_input", "client_id", "jaws_secret", "hub_secret"),
+    HUB_CALLERS,
+    ids=[entry[0].removesuffix(".yml") for entry in HUB_CALLERS],
 )
 def test_the_hub_s_own_callers_pass_their_app_and_nothing_else(
-    name: str, job_id: str, called: str, client_id: str, key: str
+    name: str,
+    job_id: str,
+    called: str,
+    app_input: str | None,
+    client_id: str | None,
+    jaws_secret: str | None,
+    hub_secret: str | None,
 ) -> None:
+    """Each passes its own App, or none, and no other App's input or key. ci.yml and
+    upgrade.yml, whose Jaws workflows take no identity, pass their App and nothing else."""
     job = (workflow(WORKFLOWS / name).get("jobs") or {}).get(job_id) or {}
     where = f"{name}: job {job_id}"
     if job.get("uses") != f"Jaws-Platform/jaws/.github/workflows/{called}@{pinned_release()[1]}":
         pytest.fail(f"{where} doesn't call Jaws's {called} at the Dockerfile's tag", pytrace=False)
-    if job.get("with") != {"app-client-id": client_id}:
-        pytest.fail(f"{where} passes more than its App's client ID", pytrace=False)
-    if job.get("secrets") != {"app-private-key": f"${{{{ secrets.{key} }}}}"}:
-        pytest.fail(f"{where} passes another secret than {key}", pytrace=False)
+    passed = job.get("with") if isinstance(job.get("with"), dict) else {}
+    secrets = job.get("secrets") if isinstance(job.get("secrets"), dict) else {}
+    if others := sorted((APP_INPUTS & set(passed)) - {app_input}):
+        pytest.fail(f"{where} passes another App's {', '.join(others)}", pytrace=False)
+    if others := sorted((APP_KEYS & set(secrets)) - {jaws_secret}):
+        pytest.fail(f"{where} passes another App's {', '.join(others)}", pytrace=False)
+    if app_input is None:
+        return
+    if passed.get(app_input) != client_id:
+        pytest.fail(f"{where} doesn't pass its App's client ID as {app_input}", pytrace=False)
+    key = f"${{{{ secrets.{hub_secret} }}}}"
+    if secrets.get(jaws_secret) != key:
+        pytest.fail(f"{where} doesn't pass {hub_secret} as {jaws_secret}", pytrace=False)
+    if name in ("ci.yml", "upgrade.yml") and (
+        job.get("with") != {app_input: client_id} or job.get("secrets") != {jaws_secret: key}
+    ):
+        pytest.fail(f"{where} passes more than its App", pytrace=False)
+
+
+@pytest.mark.parametrize("name", APPLYING)
+def test_each_applying_caller_has_its_one_job(name: str) -> None:
+    """Its call at the Dockerfile's tag, and what it gives its Jaws workflow, are held over
+    CALLERS: by test_every_jaws_call_is_at_the_dockerfile_s_tag and the interface test."""
+    _one_job(name, APPLYING_JOBS)
+
+
+@pytest.mark.parametrize("name", BY_HAND)
+def test_each_by_hand_caller_offers_what_its_jaws_workflow_takes(name: str) -> None:
+    """A caller run by hand offers every input of its Jaws workflow but the platform's own, as
+    Jaws has it, and passes each through by name."""
+    on = workflow(WORKFLOWS / f"{name}.yml").get("on")
+    if not isinstance(on, dict) or set(on) != {"workflow_dispatch"}:
+        pytest.fail(f"{name}.yml doesn't run by dispatch alone", pytrace=False)
+    offered = (on["workflow_dispatch"] or {}).get("inputs") or {}
+    taken = jaws_workflow(f"platform-{name}.yml")["on"]["workflow_call"].get("inputs") or {}
+    left = {key: spec for key, spec in taken.items() if key not in APPLYING_INPUTS}
+    if problems := _offered_problems(offered, left, every=True):
+        pytest.fail(f"{name}.yml {'; '.join(problems)}", pytrace=False)
+    job_id, job = _one_job(name, APPLYING_JOBS)
+    passed = job.get("with") if isinstance(job.get("with"), dict) else {}
+    own = {key: value for key, value in passed.items() if key not in APPLYING_INPUTS}
+    if own != {key: f"${{{{ inputs.{key} }}}}" for key in offered}:
+        pytest.fail(
+            f"{name}.yml: job {job_id} doesn't pass each input through by name", pytrace=False
+        )
+
+
+def test_the_release_runs_on_main_and_the_sweep_every_fifteen_minutes() -> None:
+    """The release runs on each push to main, for Release Please. The sweep runs on a schedule
+    and by dispatch, which offers nothing: platform-sweep.yml takes the platform's inputs alone."""
+    if workflow(WORKFLOWS / "release.yml").get("on") != {"push": {"branches": ["main"]}}:
+        pytest.fail("release.yml doesn't run on a push to main alone", pytrace=False)
+    on = workflow(WORKFLOWS / "sweep.yml").get("on")
+    if not isinstance(on, dict) or set(on) != {"schedule", "workflow_dispatch"}:
+        pytest.fail("sweep.yml doesn't run on a schedule and by dispatch alone", pytrace=False)
+    if on["schedule"] != [{"cron": "*/15 * * * *"}]:
+        pytest.fail("sweep.yml doesn't run every fifteen minutes", pytrace=False)
+    if (on["workflow_dispatch"] or {}).get("inputs"):
+        pytest.fail("sweep.yml's dispatch offers inputs", pytrace=False)
+
+
+@pytest.mark.parametrize("name", LIVE_SECRETS)
+def test_live_moves_with_the_deployments_app_only(name: str) -> None:
+    """The release and the rollback move `live` as the deployments App: its client ID, and its
+    key from prod's secret, under the same name. The release also passes Release Please's
+    secrets, the release App's, and neither passes any other."""
+    job_id, job = _one_job(name, APPLYING_JOBS)
+    where = f"{name}.yml: job {job_id}"
+    passed = job.get("with") if isinstance(job.get("with"), dict) else {}
+    if passed.get("live-app-client-id") != DEPLOYMENTS_APP_CLIENT_ID:
+        pytest.fail(f"{where} doesn't pass the deployments App's client ID", pytrace=False)
+    if job.get("secrets") != LIVE_SECRETS[name]:
+        pytest.fail(
+            f"{where} doesn't pass exactly {', '.join(LIVE_SECRETS[name])}, each by its name",
+            pytrace=False,
+        )
 
 
 def test_every_jaws_call_is_at_the_dockerfile_s_tag() -> None:
     """One Jaws version (plan 05 ruling 11): each call of a Jaws workflow is at the Dockerfile's
-    tag, the hub's own two as well as the six a project calls, and CALLERS lists every one."""
+    tag, the hub's own seven as well as the six a project calls, and CALLERS lists every one."""
     tag = pinned_release()[1]
     found = set()
     for path in _hub_workflows():
@@ -400,8 +555,8 @@ def test_the_check_for_an_action_that_uses_jaws_fails_on_planted_actions(tmp_pat
 def test_every_call_gives_its_jaws_workflow_what_it_requires_and_nothing_else(
     name: str, job_id: str, called: str
 ) -> None:
-    """Over CALLERS, the hub's own two included: GitHub rejects a call whose `with` names an input
-    the workflow lacks or misses a required one, and likewise a secret."""
+    """Over CALLERS, the hub's own seven included: GitHub rejects a call whose `with` names an
+    input the workflow lacks or misses a required one, and likewise a secret."""
     job = (workflow(WORKFLOWS / name).get("jobs") or {}).get(job_id)
     if not isinstance(job, dict):
         pytest.fail(f"{name} has no job {job_id}", pytrace=False)
@@ -502,17 +657,30 @@ def test_a_wrong_identity_is_reported_without_its_values(tmp_path: Path) -> None
 
 def test_the_platform_s_apps_are_spelled_once() -> None:
     """Each App's client ID is spelled once, in tests/conftest.py, and each caller passes the one
-    it means: the comments App's, but upgrade.yml's, which is the upgrades App's."""
-    if COMMENTS_APP_CLIENT_ID == UPGRADES_APP_CLIENT_ID:
-        pytest.fail("the comments and upgrades Apps have one client ID", pytrace=False)
-    for client_id in (COMMENTS_APP_CLIENT_ID, UPGRADES_APP_CLIENT_ID):
+    it means: as `app-client-id`, the comments App's, but upgrade.yml's, which is the upgrades
+    App's; as `live-app-client-id`, the deployments App's."""
+    apps = (COMMENTS_APP_CLIENT_ID, UPGRADES_APP_CLIENT_ID, DEPLOYMENTS_APP_CLIENT_ID)
+    if len(set(apps)) != len(apps):
+        pytest.fail(
+            "two of the comments, upgrades and deployments Apps have one client ID", pytrace=False
+        )
+    for client_id in apps:
         if not re.fullmatch(r"Iv[0-9A-Za-z.]+", client_id):
             pytest.fail(f"{client_id} isn't a GitHub App's client ID", pytrace=False)
-    spelled = set()
+    spelled, live = set(), set()
     for path in _hub_workflows():
         for job_id, job in (workflow(path).get("jobs") or {}).items():
             passed = job.get("with") if isinstance(job, dict) else None
-            if not isinstance(passed, dict) or "app-client-id" not in passed:
+            if not isinstance(passed, dict):
+                continue
+            if "live-app-client-id" in passed:
+                live.add(path.name)
+                if passed["live-app-client-id"] != DEPLOYMENTS_APP_CLIENT_ID:
+                    pytest.fail(
+                        f"{path.name}: job {job_id} passes another live-app-client-id",
+                        pytrace=False,
+                    )
+            if "app-client-id" not in passed:
                 continue
             spelled.add(path.name)
             ours = UPGRADES_APP_CLIENT_ID if path.name == "upgrade.yml" else COMMENTS_APP_CLIENT_ID
@@ -520,6 +688,8 @@ def test_the_platform_s_apps_are_spelled_once() -> None:
                 pytest.fail(f"{path.name}: job {job_id} passes another client ID", pytrace=False)
     if missing := sorted({"ci.yml", "upgrade.yml", "site-plan.yml", "site-preview.yml"} - spelled):
         pytest.fail(f"no app-client-id in {', '.join(missing)}", pytrace=False)
+    if missing := sorted({"release.yml", "rollback.yml"} - live):
+        pytest.fail(f"no live-app-client-id in {', '.join(missing)}", pytrace=False)
 
 
 def test_no_workflow_runs_on_pull_request_target_or_inherits_secrets() -> None:
@@ -596,8 +766,8 @@ def test_the_upgrade_runs_hourly_and_never_overlaps() -> None:
 def test_no_caller_holds_a_concurrency_group_its_jaws_workflow_holds() -> None:
     """A caller that holds a group its Jaws workflow, or one of that workflow's jobs, holds too
     would wait on itself, and GitHub cancels it as a deadlock (plan 05, "For plans 06 and 07").
-    No workflow holds the release's group at all. The text may name it: plan 07's release.yml
-    calls platform-release.yml."""
+    No workflow holds the release's group at all. The text may name it: release.yml calls
+    platform-release.yml."""
     for path in _hub_workflows():
         document = workflow(path)
         held = _groups(document)

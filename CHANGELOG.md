@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/JWall-Engineering/platform/compare/v0.3.1...v0.4.0) (2026-11-29)
+
+
+### Features
+
+* **config:** tag the platform's own stacks with jwall engineering ([#21](https://github.com/JWall-Engineering/platform/issues/21)) ([e2d779f](https://github.com/JWall-Engineering/platform/commit/e2d779fac23eda95aef50e76c375d28a2a482872))
+
 ## [0.3.1](https://github.com/JWall-Engineering/platform/compare/v0.3.0...v0.3.1) (2026-11-29)
 
 

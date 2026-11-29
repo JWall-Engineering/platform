@@ -97,7 +97,7 @@ jobs:
     permissions:
       contents: read
       id-token: write # the task role, through OIDC
-    uses: Jaws-Platform/jaws/.github/workflows/remote-task.yml@v0.84.0
+    uses: Jaws-Platform/jaws/.github/workflows/remote-task.yml@v0.84.1
     with:
       platform-image: jaws-platform
       account-id: "570327089884"

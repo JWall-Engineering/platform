@@ -1,0 +1,41 @@
+name: Roll back
+
+# Rolls the hub back to an earlier release, by hand: Jaws's
+# platform-rollback.yml, at the Dockerfile's tag. Run it from main, with the
+# release commit to go back to. In the hub's prod environment, it moves the
+# live branch back to the commit, by force, then the image's current tag to
+# that commit's build. The image keeps the newest ten builds, so it reaches the
+# last ten releases. It applies nothing: to undo what a release applied,
+# release a fix. README.md, "Releases and rollbacks", says more.
+#
+# live moves as the deployments App, as in release.yml: its client ID is a
+# literal, and its key is LIVE_APP_PRIVATE_KEY, prod's, under that same name.
+#
+# Jaws's job holds the concurrency group platform-release, so this holds none:
+# a caller that held it would wait on itself.
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: The release commit to roll back to, its full SHA. It must be on main, with its build still kept (the newest ten are).
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  rollback:
+    permissions:
+      contents: read # main's history, for the check
+      id-token: write # the infra apply role, whose ecr/push moves current
+    uses: Jaws-Platform/jaws/.github/workflows/platform-rollback.yml@v0.84.0
+    with:
+      platform-image: jaws-platform
+      account-id: "570327089884"
+      name-root: jaws
+      commit: ${{ inputs.commit }}
+      # The deployments App, which moves live. Its client ID isn't secret.
+      live-app-client-id: Iv23liiV6LTuxvOs9b19
+    secrets:
+      LIVE_APP_PRIVATE_KEY: ${{ secrets.LIVE_APP_PRIVATE_KEY }} # prod's, under the same name

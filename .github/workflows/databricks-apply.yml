@@ -1,0 +1,45 @@
+name: Databricks apply
+
+# Applies a Databricks workspace project's two stacks
+# (stacks/databricks-account, then stacks/databricks-workspace) by hand: Jaws's
+# platform-databricks-apply.yml, at the Dockerfile's tag. It runs the build the
+# hub image's current tag names, in the hub's prod environment, so run it from
+# main. Run it after reading the Databricks plan comment. Re-running after a
+# partial apply is safe. The doctor action runs the read-only checks with the
+# same role, and changes nothing. README.md, "By-hand applies and the sweep",
+# says more.
+#
+# Jaws's job holds the concurrency group databricks-apply-<project>, so this
+# holds none: a caller that held it would wait on itself.
+
+on:
+  workflow_dispatch:
+    inputs:
+      project:
+        description: The Databricks project to apply (the platform's configuration). The first step refuses the platform's own stacks.
+        required: true
+        type: string
+      # A string, as platform-databricks-apply.yml takes it, not a choice: it
+      # refuses any action but apply, destroy and doctor before it takes a role.
+      action:
+        description: >-
+          apply both stacks; destroy them (the catalog bucket is emptied first); or
+          doctor: run the read-only checks and print the table (changes nothing).
+        required: false
+        type: string
+        default: apply
+
+permissions: {}
+
+jobs:
+  apply:
+    permissions:
+      contents: read
+      id-token: write # the project's apply role, through OIDC
+    uses: Jaws-Platform/jaws/.github/workflows/platform-databricks-apply.yml@v0.84.0
+    with:
+      platform-image: jaws-platform
+      account-id: "570327089884"
+      name-root: jaws
+      project: ${{ inputs.project }}
+      action: ${{ inputs.action }}

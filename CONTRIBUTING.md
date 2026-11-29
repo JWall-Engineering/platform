@@ -94,7 +94,7 @@ CI runs these jobs on every pull request, and all of them are required on
 | Job | Checks |
 |---|---|
 | `commitlint` | Every commit in the range `base..head`, so rebase-merged commits are all checked |
-| `pr-title` | The title passes the same commitlint config as a commit, scope included |
+| `pr-title` | The title passes the same commitlint config as a commit, scope included. It has its own workflow, `pr-title.yml`, which also runs when the title or body is edited; `ci.yml` never does, so an edit never leaves the platform checks unreported |
 | `commitlint-rules` | Unit tests for the local rules, the scopes table, and the fixture messages |
 | `tests` | The hub's tests (`tests/`), run on the Jaws release the `Dockerfile` pins |
 | `owner-access` | `owner/owner-access/`: `terraform validate`, `terraform test` on a mocked provider, and tflint, with no credentials. Never a plan or an apply |

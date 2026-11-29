@@ -1,0 +1,35 @@
+name: PR title
+
+# Its own workflow, so an edit of the title or the body re-runs only this check.
+# In ci.yml an `edited` run became the newest run, and the required platform
+# checks never reported in it, so a pull request read as blocked.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+# One run per pull request, apart from ci.yml's group.
+concurrency:
+  group: pr-title-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  pr-title:
+    name: pr-title
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # A squash merge uses the title as the commit message, so the title goes
+      # through the same config as a commit: type, scope, case and length.
+      - name: Lint the title as a commit header
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: printf '%s\n' "$PR_TITLE" | npx commitlint --verbose

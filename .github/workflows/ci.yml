@@ -2,15 +2,15 @@ name: CI
 
 on:
   pull_request:
-    # `edited` re-runs the title check when the title changes.
-    types: [opened, synchronize, reopened, edited]
+    types: [opened, synchronize, reopened]
 
-# One run per pull request and kind of event, so an edit never waits on a code
-# run's checks and plans. A run is never cancelled in progress: from plan 07 its
-# plans take the platform's state locks, and a plan cancelled mid-run leaves its
-# lock behind (ruling 20).
+# One run per pull request. There is no `edited` trigger: an edit's run became
+# the newest, and the required platform checks never reported in it, so the pull
+# request read as blocked. The title check is pr-title.yml's. A run is never
+# cancelled in progress: from plan 07 its plans take the platform's state locks,
+# and a plan cancelled mid-run leaves its lock behind (ruling 20).
 concurrency:
-  group: ci-${{ github.event.pull_request.number }}-${{ github.event.action == 'edited' && 'edited' || 'code' }}
+  group: ci-${{ github.event.pull_request.number }}
   cancel-in-progress: false
 
 permissions: {}
@@ -42,25 +42,6 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: npx commitlint --from "$BASE_SHA" --to "$HEAD_SHA" --verbose
-
-  pr-title:
-    name: pr-title
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
-      # A squash merge uses the title as the commit message, so the title goes
-      # through the same config as a commit: type, scope, case and length.
-      - name: Lint the title as a commit header
-        env:
-          PR_TITLE: ${{ github.event.pull_request.title }}
-        run: printf '%s\n' "$PR_TITLE" | npx commitlint --verbose
 
   commitlint-rules:
     name: commitlint-rules
@@ -219,10 +200,8 @@ jobs:
   # `platform / Platform check`,
   # `platform / Terraform plan` and `platform / Data access plan` are required.
   # `platform / Monitoring plan` isn't: it skips green when it can't assume its
-  # role. An edit changes only the title or the
-  # body, so it skips them all.
+  # role.
   platform:
-    if: github.event.action != 'edited'
     permissions:
       contents: read
       id-token: write # the plan roles, through OIDC

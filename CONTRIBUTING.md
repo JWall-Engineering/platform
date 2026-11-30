@@ -123,11 +123,11 @@ Releases are managed by [Release Please](https://github.com/googleapis/release-p
   other pull request.
 - **Merging the Release Please pull request is the deliberate, human-reviewed
   act that releases a version.** Nobody creates tags by hand.
-- **Merging it applies the platform,** so merge it between 08:00 and 24:00 MT.
-  The release builds the image, applies the foundation, moves `current` and
-  `live`, and applies monitoring (README.md, "Releases and rollbacks"). The
-  monitoring node is stopped from 00:00 to 08:00, and a release then replaces
-  it.
+- **Merging it applies the platform,** at any hour. The release builds the
+  image, applies the foundation, moves `current` and `live`, and applies
+  monitoring (README.md, "Releases and rollbacks"). The monitoring node is
+  stopped from 00:00 to 08:00, and from Jaws v0.87.1 a release then no longer
+  replaces it.
 
 | Change | Commit type | Bump |
 |---|---|---|

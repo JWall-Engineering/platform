@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/JWall-Engineering/platform/compare/v0.4.1...v0.5.0) (2026-11-30)
+
+
+### Features
+
+* **config:** stop trusting jaws's workflows now that the hub applies ([#33](https://github.com/JWall-Engineering/platform/issues/33)) ([c4a42f7](https://github.com/JWall-Engineering/platform/commit/c4a42f7cf3d930e97ed6c458fde54ea3f74a373a))
+
 ## [0.4.1](https://github.com/JWall-Engineering/platform/compare/v0.4.0...v0.4.1) (2026-11-30)
 
 

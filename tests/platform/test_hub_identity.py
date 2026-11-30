@@ -57,3 +57,9 @@ def test_the_platform_keeps_its_names_and_takes_its_organization() -> None:
         pytest.fail("context.organization is not JWall-Engineering (D3)", pytrace=False)
     if context.tags != {}:
         pytest.fail(f"context.tags holds {len(context.tags)} tags, not none", pytrace=False)
+
+
+def test_the_platform_has_retired_the_cli_image_repository() -> None:
+    """The old private CLI image repository is gone."""
+    if platform_settings().ecr.repository is not None:
+        pytest.fail("ecr.repository is still set", pytrace=False)

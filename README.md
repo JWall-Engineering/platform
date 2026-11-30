@@ -45,7 +45,7 @@ Its pin, the `FROM` line's tag and digest, moves only with every workflow pin, i
 `release.yml` calls Jaws's `platform-release.yml` on every push to `main`. It replaced `release-please.yml` at the takeover, with the same config and manifest.
 
 - **The release PR.** Each push runs Release Please as the release App, JWall Engineering Releases, which opens or updates the release pull request. A `feat` or a `fix` cuts a release, and so does a Jaws upgrade, which commits as `fix(deps)`.
-- **Merging the release PR applies the platform,** so merge it between 08:00 and 24:00 MT: the monitoring node is stopped from 00:00 to 08:00, and a release then replaces it. In the `prod` environment, one job at a time, the release:
+- **Merging the release PR applies the platform,** at any hour. The monitoring node is stopped from 00:00 to 08:00, and a release then stores its new configuration, which the node picks up when it starts: from Jaws v0.87.1, being stopped no longer replaces it. In the `prod` environment, one job at a time, the release:
   1. builds the release commit's image and pushes it to `jaws-platform` as `sha-<commit>`;
   2. applies the foundation with that build (`Terraform apply`);
   3. moves the image's `current` tag to the build;
@@ -107,7 +107,7 @@ The hub runs one Jaws release. The `Dockerfile`'s `FROM` tag and digest, and eve
 
 - **The upgrade PR.** Every hour, `upgrade.yml` reads the newest Jaws release from ECR Public. When it's newer than the pin, it opens one pull request from the branch `jaws-upgrade`, titled `fix(deps): upgrade jaws to <tag>`, or updates the open one. That pull request bumps the `Dockerfile` and every pin at once. Its plans run on the candidate, the image the pull request builds, so they show what the upgrade changes everywhere before it merges. `upgrade.yml` can also be dispatched by hand.
 - **Merge it within about two days, and within a day on a busy one.** ECR Public keeps only ten Jaws releases, and `jaws` shipped 12 to 13 on each of 11-16, 11-17 and 11-21.
-- **Then merge its release PR, in the same sitting.** The upgrade commits as `fix(deps)`, so its merge opens or updates the release PR. Merge the upgrade and then its release PR in one sitting, between 08:00 and 24:00 MT. Until that release runs, `main`'s workflow pins name the new Jaws while `current` is still the old build, so the sweep and the by-hand applies would run the new workflow files with the old build.
+- **Then merge its release PR, in the same sitting.** The upgrade commits as `fix(deps)`, so its merge opens or updates the release PR. Merge the upgrade and then its release PR in one sitting. Until that release runs, `main`'s workflow pins name the new Jaws while `current` is still the old build, so the sweep and the by-hand applies would run the new workflow files with the old build.
 - **When the base is gone,** `platform / Platform check` fails with `present`'s error, from Jaws's `platform-base` action, which names the fixes: merge the open upgrade PR, or bump by hand. A bump by hand moves the `FROM` tag and digest and every `Jaws-Platform/jaws/.github/workflows/<file>@` pin together, in one commit.
 - **Never bump one pin alone.** Dependabot ignores every Jaws pin for that reason.
 - **To hold the hub back,** or to keep a pin through a busy day, raise `JAWS_PUBLIC_IMAGE_KEEP` in `Jaws-Platform/jaws`, so ECR Public keeps more releases.

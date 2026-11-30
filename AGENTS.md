@@ -37,10 +37,11 @@ the full standard is the
   authored by `jwall-engineering-releases[bot]`, the organization's own app.
   Do not create tags or releases by hand, and do not edit `CHANGELOG.md`,
   `version.txt` or `.release-please-manifest.json`.
-- **Merging the release pull request applies the platform**, between 08:00
-  and 24:00 MT: `release.yml` builds the image, applies the foundation, moves
-  `current` and `live`, and applies monitoring. The monitoring node is stopped
-  from 00:00 to 08:00, and a release then replaces it. The owner merges it.
+- **Merging the release pull request applies the platform**, at any hour:
+  `release.yml` builds the image, applies the foundation, moves `current` and
+  `live`, and applies monitoring. The monitoring node is stopped from 00:00 to
+  08:00, and from Jaws v0.87.1 a release then no longer replaces it. The owner
+  merges it.
 - **Never dispatch `rollback.yml`, `bot-apply.yml`, `databricks-apply.yml` or
   `sweep.yml`.** Each changes production at once, since `prod` gates only on
   `main`. They are the owner's.

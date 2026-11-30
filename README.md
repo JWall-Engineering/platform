@@ -10,7 +10,7 @@ JWall Engineering's platform configuration, its image of Jaws, and the workflows
 
 ## The configuration
 
-`config/` is the platform's configuration: its accounts, projects, guardrails and brand. `datasets/` is the registry of onboarded datasets. Both began as `jaws`'s, copied whole. `config/` adds the hub's own lines: the `brand` section, and the hub's identity in `platform`. That identity is this repository, trusted second after `jaws`, and its image, `jaws-platform`.
+`config/` is the platform's configuration: its accounts, projects, guardrails and brand. `datasets/` is the registry of onboarded datasets. Both began as `jaws`'s, copied whole. `config/` adds the hub's own lines: the `brand` section, and the hub's identity in `platform`. That identity is this repository, the only one the platform's roles trust, and its image, `jaws-platform`.
 
 Each section lives in one file. Workflows and scripts read some sections from their file, so a section moves only with its readers:
 
@@ -28,7 +28,7 @@ Each section lives in one file. Workflows and scripts read some sections from th
 
 `SECTION_FILES` in `tests/platform/test_config_layout.py` holds this table. The tests check that every section is in its file, and that the pinned Jaws release loads the whole.
 
-**The freeze is over.** Until the takeover, `config/` and `datasets/` stayed `jaws`'s at the pinned release. The hub's first release ended it, and the hub now applies the platform. So every change to either is a hub pull request, which the release after its merge applies ("Releases and rollbacks"). `jaws`'s copy is never edited again, and its cleanup deletes it.
+**The freeze is over.** Until the takeover, `config/` and `datasets/` stayed `jaws`'s at the pinned release. The hub's first release ended it, and the hub now applies the platform. So every change to either is a hub pull request. What applies it depends on what it changes: the release after its merge applies the foundation and monitoring ("Releases and rollbacks"), the first sweep after that release moves `current` applies data access, a bot, research or Databricks project's stacks wait for its next by-hand apply ("By-hand applies and the sweep"), and a site's for its next release. `jaws`'s copy is gone: its cleanup deleted it.
 
 **Who edits it.** A person edits a configuration file, by hand. An agent never prints one, since the files hold the owner's account IDs and other identifying values. It copies whole directories and checks them by tree hash. Its checks' failures name a file, a field or a count, never a value.
 
@@ -108,7 +108,7 @@ The hub runs one Jaws release. The `Dockerfile`'s `FROM` tag and digest, and eve
 - **When the base is gone,** `platform / Platform check` fails with `present`'s error, from Jaws's `platform-base` action, which names the fixes: merge the open upgrade PR, or bump by hand. A bump by hand moves the `FROM` tag and digest and every `Jaws-Platform/jaws/.github/workflows/<file>@` pin together, in one commit.
 - **Never bump one pin alone.** Dependabot ignores every Jaws pin for that reason.
 - **To hold the hub back,** or to keep a pin through a busy day, raise `JAWS_PUBLIC_IMAGE_KEEP` in `Jaws-Platform/jaws`, so ECR Public keeps more releases.
-- **A workflow fix for an upgrade** goes on a branch cut from `jaws-upgrade`, in its own pull request: a newer release force-pushes `jaws-upgrade`, so a fix pushed there is lost then. Close the upgrade PR once the fix merges.
+- **A configuration or workflow fix for an upgrade** goes on a branch cut from `jaws-upgrade`, in its own pull request: a newer release force-pushes `jaws-upgrade`, so a fix pushed there is lost then. Close the upgrade PR once the fix merges.
 - **An upgrade's ruff.** Ruff is Jaws's: the `tests` job runs it from the pinned release's lock (`ci.yml`'s "Format, lint and test"), so an upgrade can bring a ruff that formats the tests otherwise. Fix it with a format commit, `style(repo): format the tests as jaws <tag>'s ruff does`, on a branch cut from `jaws-upgrade`, in its own pull request, as for a workflow fix.
 - **A candidate's `429`.** The candidate pulls Jaws's base from ECR Public anonymously, and GitHub's runners share their addresses, so `platform / Platform check` can fail with `429 Too Many Requests: Data limit exceeded`. Re-run the failed job.
 - **A stale state lock.** A plan that fails with `Error acquiring the state lock`, while nothing else plans or applies its stack, holds a stale lock. The owner, who holds the production account, clears it as plan 07's owner step OL says, then re-runs the job (ruling 20). `ci.yml` never cancels a run in progress, so a push doesn't leave one.

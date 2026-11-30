@@ -11,10 +11,6 @@ platform:
   # new one has run a release. IAM compares names case-sensitively: spell them
   # as GitHub does.
   repositories:
-    - repository: Jaws-Platform/jaws
-      owner_id: "359185083"
-      repository_id: "1420037633"
-    # The hub, trusted second while jaws still applies (plan 03 ruling 2).
     - repository: JWall-Engineering/platform
       owner_id: "360529560"
       repository_id: "1475073580"

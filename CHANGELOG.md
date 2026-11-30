@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.0](https://github.com/JWall-Engineering/platform/compare/v0.8.1...v0.9.0) (2026-11-30)
+
+
+### Features
+
+* **config:** turn on organizational email for jwall.engineering, with no mailboxes yet ([#57](https://github.com/JWall-Engineering/platform/issues/57)) ([a4c1eb8](https://github.com/JWall-Engineering/platform/commit/a4c1eb8378c7919fc03bba9a156a151143dad54e))
+
 ## [0.8.1](https://github.com/JWall-Engineering/platform/compare/v0.8.0...v0.8.1) (2026-11-30)
 
 

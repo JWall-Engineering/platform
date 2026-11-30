@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.1](https://github.com/JWall-Engineering/platform/compare/v0.8.0...v0.8.1) (2026-11-30)
+
+
+### Bug Fixes
+
+* **deps:** upgrade jaws to v0.88.0 and reserve the email project key ([#55](https://github.com/JWall-Engineering/platform/issues/55)) ([f3ae480](https://github.com/JWall-Engineering/platform/commit/f3ae480266894f436e9ac6fa15c3db24bd7a7932))
+
 ## [0.8.0](https://github.com/JWall-Engineering/platform/compare/v0.7.0...v0.8.0) (2026-11-30)
 
 

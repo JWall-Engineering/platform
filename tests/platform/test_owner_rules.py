@@ -11,11 +11,12 @@ import pytest
 
 from tests.conftest import platform_document
 
-#: The root keys of the owner's folders and of jaws's release infrastructure. Each is a
-#: root's state prefix and CI-role name, so no project may take one. jaws's tests hold
-#: them (`RESERVED` in tests/test_owner_access.py, test_billing_export.py,
-#: test_monitoring_stack.py and test_release_infra.py), which the hub can't import.
-RESERVED_KEYS = ("owner-access", "billing-export", "monitoring", "release-infra")
+#: The root keys of the owner's folders, of jaws's release infrastructure and of email's
+#: CI roles. Each is a root's state prefix or CI-role name, so no project may take one.
+#: jaws's tests hold them (`RESERVED` in tests/test_owner_access.py, test_billing_export.py,
+#: test_monitoring_stack.py and test_release_infra.py), which the hub can't import, and
+#: from v0.88.0 jaws's schema refuses a project keyed `email` (`RESERVED_PROJECT_KEYS`).
+RESERVED_KEYS = ("owner-access", "billing-export", "monitoring", "release-infra", "email")
 #: jaws's measurement in tests/test_bots_registry.py: the longest project key whose
 #: apply role's container/manage policy fits IAM's 6,144-character cap on a managed
 #: policy, which names the project in 17 ARNs.

@@ -23,7 +23,7 @@ IS_TEMPLATE="${IS_TEMPLATE:-false}"
 # `platform` job, which calls Jaws's platform-ci.yml: its check and the two plans
 # that fail rather than skip when a role can't be assumed. `platform / Monitoring
 # plan` isn't required: it skips green, with a notice, when it can't assume its role.
-REQUIRED_CHECKS=(commitlint pr-title commitlint-rules tests owner-access billing-export "platform / Platform check" "platform / Terraform plan" "platform / Data access plan")
+REQUIRED_CHECKS=(commitlint pr-title commitlint-rules tests billing-export "platform / Platform check" "platform / Terraform plan" "platform / Data access plan")
 
 echo "==> Merge methods, squash commit format, auto-delete head branches ($REPO)"
 gh api -X PATCH "repos/$REPO" \

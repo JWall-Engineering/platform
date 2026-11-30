@@ -88,8 +88,8 @@ what its entry here approves.
 
 [`aws.yaml`](aws.yaml) lists every account with its type (`management`,
 `development`, `staging` or `production`). jaws builds only in `primary`; the
-others are recorded for owner-access, which grants the owner admin access to
-them. Projects choosing their environments from this registry is
+others are recorded for `aws.access`, which grants people roles in them through
+Jaws's [identity stack](https://github.com/Jaws-Platform/jaws/blob/v0.87.1/docs/identity.md). Projects choosing their environments from this registry is
 [#294](https://github.com/Jaws-Platform/jaws/issues/294).
 
 ## The platform's repositories

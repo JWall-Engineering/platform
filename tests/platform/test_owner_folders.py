@@ -1,7 +1,8 @@
-"""The owner's folders, `owner/owner-access/` and `owner/billing-export/`: only the owner applies
-them. CI only validates, lints and tests them, and their runbooks run from the hub's root.
+"""The owner's folder, `owner/billing-export/`: only the owner applies it. CI only validates,
+lints and tests it, and its runbook runs from the hub's root. (`owner/owner-access/` retired:
+Jaws's identity stack took its resources over, from `aws.access` in config/.)
 
-Their backend files name the management account's bucket, whose name holds its ID, and the
+Its backend file names the management account's bucket, whose name holds its ID, and the
 folders and the runbooks hold more of the owner's values. So each failure names a file, a
 field or a count, never a value.
 """
@@ -28,11 +29,11 @@ from tests.conftest import (
 
 OWNER = REPO_ROOT / "owner"
 #: The owner's Terraform roots: each is a folder of `owner/`, and a job of ci.yml's.
-ROOTS = ("owner-access", "billing-export")
+ROOTS = ("billing-export",)
 #: Their runbooks, beside them in `owner/`.
-RUNBOOKS = ("owner-access.md", "billing-export.md")
+RUNBOOKS = ("billing-export.md",)
 #: The commands that ran from jaws's root, where the folders sat.
-JAWS_ROOT_COMMANDS = ("cd owner-access", "chdir=owner-access", "cd billing-export")
+JAWS_ROOT_COMMANDS = ("cd billing-export", "chdir=billing-export")
 
 #: What names the owner's folders: a root's name, or `owner/` itself.
 NAMES = (*ROOTS, "owner/")
@@ -149,8 +150,8 @@ def test_the_check_of_the_actions_fails_on_planted_actions(tmp_path: Path) -> No
 
 
 def test_ci_only_checks_the_owner_s_folders() -> None:
-    """Review Focus 5: only ci.yml's `owner-access` and `billing-export` name the roots, and
-    neither can reach AWS: no `id-token`, no credentials, no plan, apply or destroy."""
+    """Review Focus 5: only ci.yml's `billing-export` names the root, and it can't reach AWS:
+    no `id-token`, no credentials, no plan, apply or destroy."""
     named = _jobs_naming_the_roots()
     found = {(name, job_id) for name, job_id, _, _ in named}
     expected = {("ci.yml", root) for root in ROOTS}

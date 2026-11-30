@@ -19,14 +19,8 @@ updates:
     commit-message:
       prefix: chore(deps)
       prefix-development: chore(deps)
-  # The owner's folders' provider pins (owner/README.md). Only the owner applies
+  # The owner's folder's provider pins (owner/README.md). Only the owner applies
   # a bump, from their own shell.
-  - package-ecosystem: terraform
-    directory: /owner/owner-access
-    schedule:
-      interval: weekly
-    commit-message:
-      prefix: chore(deps)
   - package-ecosystem: terraform
     directory: /owner/billing-export
     schedule:

@@ -1,0 +1,51 @@
+name: Mirror plan
+
+# A mirror project's pull request plan: Jaws's mirror-plan.yml, at the Dockerfile's
+# tag, run as the platform. It lists what merging would add, change and remove in
+# the project's mirror bucket, as its plan role, and posts that as a sticky comment,
+# as the comments App. It writes nothing to the bucket.
+#
+# A mirror project calls it from its pull request workflow, skipping `edited`
+# events, and passes the comments App's key by name:
+#
+#   uses: JWall-Engineering/platform/.github/workflows/mirror-plan.yml@live
+#   secrets:
+#     app-private-key: ${{ secrets.COMMENTS_APP_PRIVATE_KEY }}
+#
+# The project's repository may be private: the job checks it out with the run's own
+# token, and the hub never reads it. The platform's identity and the App's client ID
+# are literals: a project's run can read neither the hub's variables nor its
+# configuration. The hub's CI holds each identity literal to the configuration
+# (`jaws platform check`).
+
+on:
+  workflow_call:
+    inputs:
+      debug:
+        description: Console log at debug level.
+        required: false
+        type: boolean
+        default: false
+    secrets:
+      app-private-key:
+        description: Private key of the platform's comments App, the project's secrets.COMMENTS_APP_PRIVATE_KEY. Without it, the comment posts as github-actions.
+        required: false
+
+permissions: {}
+
+jobs:
+  plan:
+    permissions:
+      contents: read
+      id-token: write # the plan role, through OIDC
+      pull-requests: write # the sticky plan comment
+    uses: Jaws-Platform/jaws/.github/workflows/mirror-plan.yml@v0.87.1
+    with:
+      platform-image: jaws-platform
+      account-id: "570327089884"
+      name-root: jaws
+      check-prefix: jwall
+      app-client-id: Iv23lipt0V4F8n622CVS
+      debug: ${{ inputs.debug }}
+    secrets:
+      app-private-key: ${{ secrets.app-private-key }}

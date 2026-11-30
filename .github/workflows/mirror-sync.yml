@@ -1,0 +1,41 @@
+name: Mirror sync
+
+# A mirror project's sync: Jaws's mirror-sync.yml, at the Dockerfile's tag, run as
+# the platform. It makes the project's mirror bucket equal the folders its jaws.yaml
+# names, as its sync role: it uploads what was added or changed, then removes what
+# the repository no longer has. Only the head of the project's main syncs.
+#
+# A mirror project calls it from its workflow for pushes to main:
+#
+#   uses: JWall-Engineering/platform/.github/workflows/mirror-sync.yml@live
+#
+# The project's repository may be private: the job checks it out with the run's own
+# token, and the hub never reads it. This caller holds no concurrency group: Jaws's
+# job holds `mirror-sync`, and GitHub cancels a caller that holds the group of a job
+# it calls. The platform's identity is spelled as literals: a project's run can read
+# neither the hub's variables nor its configuration. The hub's CI holds each to the
+# configuration (`jaws platform check`).
+
+on:
+  workflow_call:
+    inputs:
+      debug:
+        description: Console log at debug level.
+        required: false
+        type: boolean
+        default: false
+
+permissions: {}
+
+jobs:
+  sync:
+    permissions:
+      contents: read
+      id-token: write # the sync role, through OIDC
+    uses: Jaws-Platform/jaws/.github/workflows/mirror-sync.yml@v0.87.1
+    with:
+      platform-image: jaws-platform
+      account-id: "570327089884"
+      name-root: jaws
+      check-prefix: jwall
+      debug: ${{ inputs.debug }}

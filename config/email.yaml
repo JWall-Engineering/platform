@@ -1,0 +1,33 @@
+# Organizational email (Jaws's docs/email.md): the mailboxes and aliases on the
+# domain, hosted by Zoho Mail. Leave this section out to turn email off.
+#
+# The foundation publishes the domain's mail records in the dns zone
+# (config/sites.yaml): MX, one apex TXT set (SPF and the verification value
+# below, beside dns.txt_records["@"]), each DKIM key, and DMARC. `jaws email
+# plan` plans the mailboxes and aliases on every pull request; the release's
+# `Email apply` creates them. Jaws never deletes a mailbox: removing one here
+# leaves it at Zoho, reported as not managed. Nothing in this file is secret.
+#
+#   mailboxes   each is a Zoho seat with its own sign-in: <name>@<domain>
+#   aliases     an extra address on a mailbox, no seat: <alias>: <mailbox>
+#   dmarc       none only reports; quarantine and reject need a DKIM key here
+#               and Zoho reporting SPF and DKIM verified
+#   zoho        what Zoho issued for this organization (its admin console)
+
+email:
+  provider: zoho
+  domain: jwall.engineering
+
+  # The organization's mailboxes, its administrator's included, are declared
+  # in the next pull request, with the DKIM key: this one only publishes the
+  # records and has the release verify the domain.
+  mailboxes: {}
+  aliases: {}
+
+  dmarc:
+    policy: none
+
+  zoho:
+    datacenter: us
+    organization_id: "949374504"
+    verification: zoho-verification=zb77229095.zmverify.zoho.com

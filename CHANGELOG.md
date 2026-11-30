@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0](https://github.com/JWall-Engineering/platform/compare/v0.7.0...v0.8.0) (2026-11-30)
+
+
+### Features
+
+* **config:** add the business-documents mirror ([#47](https://github.com/JWall-Engineering/platform/issues/47)) ([7fc3d38](https://github.com/JWall-Engineering/platform/commit/7fc3d387db52ebdfe6e0db134d1a70719b4830bc))
+
 ## [0.7.0](https://github.com/JWall-Engineering/platform/compare/v0.6.2...v0.7.0) (2026-11-30)
 
 

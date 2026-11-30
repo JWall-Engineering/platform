@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.7.0](https://github.com/JWall-Engineering/platform/compare/v0.6.2...v0.7.0) (2026-11-30)
+
+
+### Features
+
+* **config:** grant identity center access from aws.access ([#41](https://github.com/JWall-Engineering/platform/issues/41)) ([d0376d2](https://github.com/JWall-Engineering/platform/commit/d0376d2aa84a8ddc83f79e9f8421a56597366950))
+* **workflows:** add the mirror plan and sync callers ([#42](https://github.com/JWall-Engineering/platform/issues/42)) ([b685f12](https://github.com/JWall-Engineering/platform/commit/b685f12ab773d465e40db2b7bc31a5f94d9105ae))
+
 ## [0.6.2](https://github.com/JWall-Engineering/platform/compare/v0.6.1...v0.6.2) (2026-11-30)
 
 

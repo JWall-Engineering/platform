@@ -7,9 +7,23 @@
 #   account_id      quoted: an account ID is a 12-digit string
 #   admin_role_arn  the owner's Identity Center admin role in the account, by its
 #                   exact ARN, path included. Required for `primary`, where it is
-#                   exempt from the hardened bucket policies (owner-access/,
-#                   docs/owner-access.md#the-break-glass-entry).
+#                   exempt from the hardened bucket policies for owners' sessions
+#                   only (Jaws's docs/identity.md).
 #   description     what the account is for
+#
+# `access` is who may sign in to the AWS access portal, to which accounts, and
+# as which role: Jaws's Identity Center access (docs/identity.md in
+# Jaws-Platform/jaws). `jaws identity plan|apply`, run only from the owner's
+# shell, applies it; no CI role or workflow reaches it.
+#
+#   roles           the two role kinds, administrator (AdministratorAccess) and
+#                   read_only (ReadOnlyAccess with a deny on secret values):
+#                   each one's permission-set name and session length, whole
+#                   hours from 1h to 12h; administrator may not outlast read_only
+#   users           by Identity Center user name: names, email, `owner: true`
+#                   (may hold administrator in the management account, and is
+#                   exempt from the hardened state buckets), and `grants`, the
+#                   role kinds per registry account
 #
 # `primary` names the account jaws builds in: its foundation (state bucket,
 # GitHub OIDC trust, CI roles) and every project. Workflows build role ARNs from
@@ -21,6 +35,24 @@
 
 aws:
   primary: production
+  access:
+    roles:
+      administrator:
+        name: AdministratorAccess
+        session_duration: 1h
+      read_only:
+        name: ReadOnlyAccess
+        session_duration: 12h
+    users:
+      jwallace145:
+        given_name: Jimmy
+        family_name: Wallace
+        email: jimmy.wallace145@gmail.com
+        owner: true
+        grants:
+          management: [administrator, read_only]
+          production: [administrator, read_only]
+          development: [administrator, read_only]
   accounts:
     management:
       type: management

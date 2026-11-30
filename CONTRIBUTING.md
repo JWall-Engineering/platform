@@ -97,8 +97,7 @@ CI runs these jobs on every pull request, and all of them are required on
 | `pr-title` | The title passes the same commitlint config as a commit, scope included. It has its own workflow, `pr-title.yml`, which also runs when the title or body is edited; `ci.yml` never does, so an edit never leaves the platform checks unreported |
 | `commitlint-rules` | Unit tests for the local rules, the scopes table, and the fixture messages |
 | `tests` | The hub's tests (`tests/`), run on the Jaws release the `Dockerfile` pins |
-| `owner-access` | `owner/owner-access/`: `terraform validate`, `terraform test` on a mocked provider, and tflint, with no credentials. Never a plan or an apply |
-| `billing-export` | `owner/billing-export/`: the same |
+| `billing-export` | `owner/billing-export/`: `terraform validate`, `terraform test` on a mocked provider, and tflint, with no credentials. Never a plan or an apply |
 | `platform / Platform check` | Jaws's `platform-ci.yml`: builds the pull request's image, the candidate, and runs `jaws platform check` in it. The pins name one Jaws release, and each caller's identity is the configuration's |
 
 The `platform` job's `platform / Terraform plan` and `platform / Data access plan` are required too, and the platform's roles trust the hub. Its `platform / Monitoring plan` isn't required: it skips green, with a notice, when it can't assume its role.

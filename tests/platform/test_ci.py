@@ -215,16 +215,16 @@ def _tflint_versions(document: dict[str, Any]) -> list[str]:
 
 
 def _tflint_pin_problem(versions: list[str]) -> str | None:
-    """Why `versions` aren't one exact release, `vX.Y.Z`, installed twice, or None."""
-    if len(versions) != 2:
-        return f"tflint is installed {len(versions)} times, not twice"
-    if len(set(versions)) != 1 or not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", versions[0]):
-        return "the tflint_versions aren't one exact release, vX.Y.Z"
+    """Why `versions` aren't one exact release, `vX.Y.Z`, installed once, or None."""
+    if len(versions) != 1:
+        return f"tflint is installed {len(versions)} times, not once"
+    if not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", versions[0]):
+        return "the tflint_version isn't one exact release, vX.Y.Z"
     return None
 
 
 def test_tflint_is_pinned_to_one_release() -> None:
-    """Both owner jobs install one exact release, never `latest`: a new tflint can't fail a
+    """The owner job installs one exact release, never `latest`: a new tflint can't fail a
     pull request that changed nothing."""
     if problem := _tflint_pin_problem(_tflint_versions(workflow(WORKFLOWS / "ci.yml"))):
         pytest.fail(f"ci.yml: {problem}", pytrace=False)
@@ -235,8 +235,8 @@ def test_the_check_of_the_tflint_pin_fails_on_planted_versions() -> None:
     if _tflint_versions({"jobs": {"one": {"steps": steps}}}) != ["v1.2.3"]:
         pytest.fail("the check doesn't read a step's version", pytrace=False)
     one = "v0.1.0"
-    refused = [["latest", "latest"], [one], [one, one, one], [one, "v0.1.1"], ["v0.1", "v0.1"]]
+    refused = [["latest"], [], [one, one], [one, "v0.1.1"], ["v0.1"]]
     if accepted := [versions for versions in refused if _tflint_pin_problem(versions) is None]:
         pytest.fail(f"the check accepts {accepted}", pytrace=False)
-    if _tflint_pin_problem([one, one]) is not None:
+    if _tflint_pin_problem([one]) is not None:
         pytest.fail("the check refuses one exact release", pytrace=False)

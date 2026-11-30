@@ -11,10 +11,10 @@ it covers every account. AWS delivers across accounts into
 under `raw/provider=aws/source=data-exports/jaws-focus-daily/`, where the
 monitoring stack's normalizer reads it.
 
-**The owner's root.** Like `owner-access/`, it is applied only by the owner,
+**The owner's root.** It is applied only by the owner,
 with the owner's `jwall-admin` profile, and never by CI: no CI role, workflow or
 state prefix names it (`tests/test_billing_export.py`). Its state sits beside
-owner-access's, in the management account's owner-only bucket
+the identity stack's, in the management account's owner-only bucket
 (`jaws-owner-access-state-650503560686`, key
 `project=billing-export/env=prod/billing-export-prod.tfstate`). Agents never
 plan it against that state.

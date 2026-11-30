@@ -66,12 +66,13 @@ Three more callers run the image outside a release, in `prod`, with the build it
 
 ## The owner's folders
 
-`owner/` holds the two Terraform roots that only the owner applies, in the management account: `owner-access/`, the owner's own access through IAM Identity Center, and `billing-export/`, the organization's AWS billing export. They are `jaws`'s at the pinned release, moved unchanged, with their runbooks beside them.
+`owner/` holds the Terraform root that only the owner applies, in the management account: `billing-export/`, the organization's AWS billing export. It is `jaws`'s at the pinned release, moved unchanged, with its runbook beside it.
 
-- Only the owner applies them, from their own shell. CI's `owner-access` and `billing-export` jobs only validate, lint and test them, with no credentials, and never plan or apply them.
-- Their state stays in the management account's owner-only bucket, never in the shared state bucket.
-- `owner/config` is a link to `config/`, so the roots read the hub's one configuration.
-- `jaws bootstrap` replaces them in a later step.
+- Only the owner applies it, from their own shell. CI's `billing-export` job only validates, lints and tests it, with no credentials, and never plans or applies it.
+- Its state stays in the management account's owner-only bucket, never in the shared state bucket.
+- `owner/config` is a link to `config/`, so the root reads the hub's one configuration.
+- `jaws bootstrap` replaces it in a later step.
+- The owner's own access through IAM Identity Center, once `owner/owner-access/`, is `aws.access` in `config/aws.yaml`, which `jaws identity apply` applies from the owner's shell only ([docs/identity.md](https://github.com/Jaws-Platform/jaws/blob/v0.87.1/docs/identity.md)).
 
 [owner/README.md](owner/README.md) says more.
 
@@ -138,7 +139,7 @@ ID. The registry also records the organization's other two accounts, where
 jaws builds nothing and no run goes:
 
 - **management** (type `management`): AWS Organizations and IAM Identity
-  Center, and with them [owner access](https://github.com/Jaws-Platform/jaws/blob/667686baffc2b027be243cee62da2e479ad8322c/docs/owner-access.md) (the `jwall-admin`
+  Center, and with them [the owner's access](https://github.com/Jaws-Platform/jaws/blob/v0.87.1/docs/identity.md) (the `jwall-admin`
   profile);
 - **development** (type `development`): reached as the `jaws-dev` profile.
 
@@ -187,8 +188,8 @@ Only for rebuilding the foundation in an account that has none. The state
 bucket does not exist before the first apply, so the first apply keeps its
 state in a local file and then migrates it into the bucket.
 
-1. **Give the owner admin access to the account** with `owner-access/`
-   ([docs/owner-access.md](https://github.com/Jaws-Platform/jaws/blob/667686baffc2b027be243cee62da2e479ad8322c/docs/owner-access.md)), and put the admin role's ARN
+1. **Give the owner admin access to the account** with `aws.access` and
+   `jaws identity apply` ([docs/identity.md](https://github.com/Jaws-Platform/jaws/blob/v0.87.1/docs/identity.md)), and put the admin role's ARN
    (`aws iam list-roles --path-prefix /aws-reserved/sso.amazonaws.com/`) in
    `config/aws.yaml` as the primary account's `admin_role_arn`. The hardened
    bucket policies exempt
@@ -234,7 +235,7 @@ Not automated; these need the owner's credentials or the GitHub UI.
 
 **For this stack:**
 
-- The owner's admin access is IAM Identity Center (`aws sso login --profile jwall-admin`): [docs/owner-access.md](https://github.com/Jaws-Platform/jaws/blob/667686baffc2b027be243cee62da2e479ad8322c/docs/owner-access.md). On a rebuild, follow its console setup, apply `owner-access/`, then put the new role's ARN in the break-glass list.
+- The owner's admin access is IAM Identity Center (`aws sso login --sso-session jwall-engineering`), granted from `aws.access` by `jaws identity apply`: [docs/identity.md](https://github.com/Jaws-Platform/jaws/blob/v0.87.1/docs/identity.md). On a rebuild, follow it, then put the new role's ARN in the break-glass list.
 
 - Run the bootstrap steps above.
 - Create the GitHub `prod` environment with a deployment branch restriction to `main`.

@@ -35,12 +35,12 @@ which grows about 1 GB a year.
   in the primary account (`config/aws.yaml`). The owner agreed to this one
   exception: the export's configuration lives in the management account, and
   nothing runs or is stored there.
-- **So no CI role can reach it.** CI roles exist only in production. Like
-  [`owner-access/`](owner-access.md), the root is applied only by the owner,
+- **So no CI role can reach it.** CI roles exist only in production. The root
+  is applied only by the owner,
   from their own shell with the `jwall-admin` profile. No CI role, workflow or
   state prefix names it (`tests/test_billing_export.py` checks), and agents
   never plan it against its state.
-- **Its state** sits beside owner-access's, in the management account's
+- **Its state** sits beside the identity stack's, in the management account's
   owner-only bucket: `jaws-owner-access-state-650503560686`, key
   `project=billing-export/env=prod/billing-export-prod.tfstate`.
 

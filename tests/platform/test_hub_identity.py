@@ -12,7 +12,7 @@ import pytest
 from tests.conftest import BRAND, HUB, platform_settings
 
 
-def test_the_hub_is_this_repository_and_trusted_second() -> None:
+def test_the_hub_is_this_repository_and_the_only_one_trusted() -> None:
     platform = platform_settings().platform
     if platform.hub is None:
         pytest.fail("config/ names no platform.hub", pytrace=False)
@@ -20,8 +20,8 @@ def test_the_hub_is_this_repository_and_trusted_second() -> None:
         if getattr(platform.hub, field) != value:
             pytest.fail(f"platform.hub.{field} is not the hub's", pytrace=False)
     repositories = [entry.repository for entry in platform.repositories]
-    if repositories != ["Jaws-Platform/jaws", "JWall-Engineering/platform"]:
-        pytest.fail("platform.repositories is not jaws's entry, then the hub's", pytrace=False)
+    if repositories != ["JWall-Engineering/platform"]:
+        pytest.fail("platform.repositories is not the hub's entry alone", pytrace=False)
 
 
 @pytest.mark.skipif(
@@ -29,14 +29,14 @@ def test_the_hub_is_this_repository_and_trusted_second() -> None:
 )
 def test_the_hub_s_ids_are_this_repository_s() -> None:
     repositories = platform_settings().platform.repositories
-    if len(repositories) < 2:
-        pytest.fail("platform.repositories has no second entry", pytrace=False)
+    if not repositories:
+        pytest.fail("platform.repositories has no first entry", pytrace=False)
     for field, variable in (
         ("owner_id", "GITHUB_REPOSITORY_OWNER_ID"),
         ("repository_id", "GITHUB_REPOSITORY_ID"),
     ):
-        if getattr(repositories[1], field) != os.environ.get(variable):
-            pytest.fail(f"platform.repositories[1].{field} is not {variable}", pytrace=False)
+        if getattr(repositories[0], field) != os.environ.get(variable):
+            pytest.fail(f"platform.repositories[0].{field} is not {variable}", pytrace=False)
 
 
 def test_the_brand_is_jwall_engineering_s() -> None:

@@ -171,3 +171,12 @@ projects:
           jaws-prog-strength-archive-backups:
             prefix: data/
             versioning: true
+
+  JWall-Engineering:
+    owner_id: "360529560"
+    projects:
+      business-documents:
+        description: Business documents, mirrored to S3
+        type: mirror
+        repository: business-documents
+        repository_id: "1477509991"

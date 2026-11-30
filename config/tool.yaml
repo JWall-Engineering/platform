@@ -20,8 +20,6 @@ brand:
   mark: https://raw.githubusercontent.com/JWall-Engineering/jwall-engineering-branding/main/assets/logo/jwall-engineering-logo.png
   check_prefix: jwall
 
-# The jaws CLI's own image repository, in the primary account.
 ecr:
-  repository: jaws-cli
   keep_release_images: 20
   expire_untagged_after_days: 7

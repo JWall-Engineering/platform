@@ -30,6 +30,7 @@ SECTION_FILES = {
     "tasks": "bots.yaml",
     "databricks": "databricks.yaml",
     "monitoring": "monitoring.yaml",
+    "email": "email.yaml",
 }
 
 

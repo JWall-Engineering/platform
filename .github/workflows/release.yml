@@ -6,9 +6,9 @@ name: Release
 # release pull request. Merging that pull request is the deliberate,
 # human-reviewed act that releases: in the hub's prod environment, the release
 # builds the image as sha-<commit>, applies the foundation, moves the image's
-# current tag and then the live branch, and applies monitoring. So merge it
-# between 08:00 and 24:00 MT: the monitoring node is stopped from 00:00 to
-# 08:00, and a release then replaces it. README.md, "Releases and rollbacks",
+# current tag and then the live branch, and applies monitoring, at any hour:
+# the monitoring node is stopped from 00:00 to 08:00, and from Jaws v0.87.1 a
+# release then no longer replaces it. README.md, "Releases and rollbacks",
 # says more.
 #
 # Release Please runs as the release App, jwall-engineering-releases[bot],

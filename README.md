@@ -80,6 +80,7 @@ Three more callers run the image outside a release, in `prod`, with the build it
 A project runs on the platform through the hub's copies of Jaws's workflows, in `.github/workflows/`. Each calls Jaws's workflow of the same name, at the release the `Dockerfile` pins, with what the platform supplies.
 
 - **Onboarding** is a hub pull request that adds the project to `config/projects.yaml`.
+- **A mirror project** is a private, versioned bucket that follows folders of a repository ([Jaws's guide](https://github.com/Jaws-Platform/jaws/blob/main/docs/mirrors.md)). Its entry is `type: mirror`, and the hub's release builds its bucket and its plan and sync roles. It calls `mirror-plan.yml` from its pull request workflow and `mirror-sync.yml` on pushes to its `main`, after that release. Its repository may be private: the hub never reads it.
 - **Calling the hub.** Once a project has switched to the hub, it calls `JWall-Engineering/platform/.github/workflows/<name>.yml@live`, where `live` is the branch the hub's release moves. It names no Jaws version: the hub moves every call of Jaws's workflows with its image, as "Upgrading Jaws" says.
 - **What each takes, passes on and grants.** A caller offers its Jaws workflow's inputs, but the platform's identity, its comments App's client ID and the role overrides, and passes its outputs on. A called job gets no more permissions than its caller grants, so the project's calling job grants what the hub's does:
 
@@ -91,12 +92,14 @@ A project runs on the platform through the hub's copies of Jaws's workflows, in 
   | `site-release-please.yml` | `config-file`, `manifest-file` | `RELEASE_BOT_CLIENT_ID` and `RELEASE_BOT_PRIVATE_KEY` (required) | `release_created`, `tag` | `contents: write`, `pull-requests: write` |
   | `remote-task.yml` | `project` and `script` (required), `args`, `profile`, `instance-type`, `market`, `max-hours`, `task-id`, `artifact`, `artifact-path`, `debug`, `campaign` | none | `outcome`, `interrupted-at` | `contents: read`, `id-token: write` |
   | `container-release.yml` | `project` (required), `version`, `debug` | none | none | `contents: read`, `id-token: write` |
+  | `mirror-plan.yml` | `debug` | `app-private-key` | none | `contents: read`, `id-token: write`, `pull-requests: write` |
+  | `mirror-sync.yml` | `debug` | none | none | `contents: read`, `id-token: write` |
 
   A site's release workflow reads `release_created` and `tag` to decide whether to deploy, and what. `site-deploy.yml` runs in the site's own `prod` environment.
-- **The platform's identity is the hub's.** The five workflows that run the image take the platform's identity, `platform-image`, `account-id` and `name-root`, and the three site workflows `check-prefix` too. The hub passes each as a literal, and its CI holds each to the configuration. `site-release-please.yml` reaches no AWS, and takes none. A project passes no identity, and no role: the platform's roles follow from the identity.
-- **The comments App.** `site-plan.yml` and `site-preview.yml` post their comments as the platform's comments App. The hub spells its client ID, and a site passes its key: `app-private-key: ${{ secrets.COMMENTS_APP_PRIVATE_KEY }}`. Without it, the comment posts as `github-actions`.
+- **The platform's identity is the hub's.** The seven workflows that run the image take the platform's identity, `platform-image`, `account-id` and `name-root`, and the three site workflows and the two mirror workflows `check-prefix` too. The hub passes each as a literal, and its CI holds each to the configuration. `site-release-please.yml` reaches no AWS, and takes none. A project passes no identity, and no role: the platform's roles follow from the identity.
+- **The comments App.** `site-plan.yml`, `site-preview.yml` and `mirror-plan.yml` post their comments as the platform's comments App. The hub spells its client ID, and a project passes its key: `app-private-key: ${{ secrets.COMMENTS_APP_PRIVATE_KEY }}`. Without it, the comment posts as `github-actions`.
 - **Secrets go by name.** `secrets: inherit` stops at an organization's edge, and the hub passes every secret on to Jaws by name, so a project names each one too.
-- **The check names gain a level:** `<project job> / <hub job> / <Jaws's job>`, and a site's read `<project job> / <hub job> / jwall …`, such as `plan / plan / jwall plan`, `preview / preview / jwall preview deploy` and `deploy / deploy / jwall release`. The hub's job is its caller's one job: `plan`, `preview`, `deploy`, `release-please`, `task` or `release`. A project that switches updates its required checks to the longer names.
+- **The check names gain a level:** `<project job> / <hub job> / <Jaws's job>`, and a site's read `<project job> / <hub job> / jwall …`, such as `plan / plan / jwall plan`, `preview / preview / jwall preview deploy` and `deploy / deploy / jwall release`. A mirror's read `plan / plan / jwall mirror plan` and `sync / sync / jwall mirror sync`. The hub's job is its caller's one job: `plan`, `preview`, `deploy`, `release-please`, `task`, `release` or `sync`. A project that switches updates its required checks to the longer names.
 
 ## Upgrading Jaws
 

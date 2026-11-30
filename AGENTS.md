@@ -56,7 +56,7 @@ the full standard is the
 - Never display `owner/`, the runbooks, or the callers' `account-id` lines. They hold account IDs, and `owner/owner-access/` holds the owner's email. Use `git diff --stat`, never a full diff, `git show` or `cat` of them, and read a caller through the mask: `sed -E 's/^( *account-id: )"[0-9]{12}"/\1"<account>"/' <caller>`.
 - A check that compares owner values fails with `pytest.fail(<a file, field or count>, pytrace=False)`, never a bare `assert`, whose report prints both sides.
 - Run pytest with `-q`, never `-v`: test IDs can carry values. Never pass `-l`, `--showlocals` or `--tb=long`: the default is `--tb=short` (`pyproject.toml`), and the others print a raising helper's arguments.
-- Read CI by its conclusions only: `gh pr checks`, or `gh run view <id> --json jobs --jq '.jobs[]|[.name,.conclusion]|@tsv'`. Never run `gh run view` without `--json`, and never read a `platform / ...` job's `--log` or `--log-failed`, its step summary or its plan comment: Jaws never masks the account, so their step headers, annotations and, from plan 07, ARNs spell it. For a failing `platform / Platform check`, read only its steps' conclusions, never its output: `platform check --root` quotes both values on a disagreement.
+- Read CI as you need to, through the email mask: its conclusions (`gh pr checks`, `gh run view <id> --json jobs`), and a job's `--log` or `--log-failed`, its step summary and its plan comment. That holds for every job: `platform / …`, `release / …`, `rollback / …`, `apply / …`, `sweep / …` and the owner folders' jobs. Account IDs, ARNs and GitHub numeric IDs aren't secrets, so they need no mask (the owner's decision, 2026-11-29). Email addresses are private, and a log, summary or plan can quote one from `config/` or `owner/owner-access/`. So pipe each one through `sed -E 's/[[:alnum:]][[:alnum:]._%+-]*@[[:alnum:].-]+\.[[:alpha:]]{2,}/<email>/g'` before you read it or pass it on. A failing `platform / Platform check` quotes both values on a disagreement (`platform check --root`): print no `config/` value but the account without a reason.
 - Read an upgrade or bump pull request with `gh pr diff --name-only`, or through the mask. Never run `gh pr diff` or `git diff` in full over it: a bump changes the `uses:` line of ten callers whose `account-id` sits three lines below, inside the default context.
 - Silence `terraform validate` and tflint, and keep only `terraform test`'s last line: their errors and findings quote the source.
 - Send the stderr of a `docker run` that reads the configuration nowhere: a configuration error can quote values.
@@ -75,9 +75,11 @@ the owner applies, from their own shell ([owner/README.md](owner/README.md)).
   never plan, apply or destroy them, in CI or from your shell. CI only
   validates, lints and tests them; `tests/platform/test_owner_folders.py` fails
   a job that does more.
-- Never read the log of a failing `owner-access` or `billing-export` job: CI
-  prints terraform's and tflint's output whole, and their errors quote the
-  root's source. Hand that root to the owner.
+- A failing `owner-access` or `billing-export` job's log prints terraform's
+  and tflint's output whole, and their errors quote the root's source, which in
+  `owner-access` holds the owner's email. Read it only through the email mask
+  (Privacy), and print nothing from it unmasked. A fix inside the root is the
+  owner's.
 - Check a root only this way, from the hub's root, with `<root>` one of the
   two. It prints exit codes and `terraform test`'s last line, nothing else:
 

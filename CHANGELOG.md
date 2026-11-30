@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0](https://github.com/JWall-Engineering/platform/compare/v0.5.0...v0.6.0) (2026-11-30)
+
+
+### Features
+
+* **config:** retire the jaws-cli image repository ([#35](https://github.com/JWall-Engineering/platform/issues/35)) ([f7f9d67](https://github.com/JWall-Engineering/platform/commit/f7f9d67ee60fe27e35358cfa4933f93e43f562c5))
+
 ## [0.5.0](https://github.com/JWall-Engineering/platform/compare/v0.4.1...v0.5.0) (2026-11-30)
 
 

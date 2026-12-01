@@ -137,9 +137,13 @@ else
   echo "    created"
 fi
 
-echo "==> Environment prod: deployable from main only"
-gh api -X PUT "repos/$REPO/environments/prod" --input - > /dev/null <<'JSON'
-{ "deployment_branch_policy": { "protected_branches": false, "custom_branch_policies": true } }
+echo "==> Environment prod: deployable from main only, and only once the owner approves"
+# The deploy gate: every job that names prod waits for the owner's click. Whoever runs this script
+# (the owner) becomes the required reviewer and may approve their own deployments.
+owner_id="$(gh api user --jq .id)"
+gh api -X PUT "repos/$REPO/environments/prod" --input - > /dev/null <<JSON
+{ "reviewers": [{ "type": "User", "id": ${owner_id} }], "prevent_self_review": false,
+  "deployment_branch_policy": { "protected_branches": false, "custom_branch_policies": true } }
 JSON
 has_main="$(gh api "repos/$REPO/environments/prod/deployment-branch-policies" \
   --jq '[.branch_policies[] | select(.name == "main")] | length')"

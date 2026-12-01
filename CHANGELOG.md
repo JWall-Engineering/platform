@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.0](https://github.com/JWall-Engineering/platform/compare/v0.9.0...v0.10.0) (2026-12-01)
+
+
+### Features
+
+* **config:** move main-site to the jwall-engineering organization ([#59](https://github.com/JWall-Engineering/platform/issues/59)) ([733a74e](https://github.com/JWall-Engineering/platform/commit/733a74eb54acfcab984e84a992ce4d65d661237f))
+
 ## [0.9.0](https://github.com/JWall-Engineering/platform/compare/v0.8.1...v0.9.0) (2026-11-30)
 
 

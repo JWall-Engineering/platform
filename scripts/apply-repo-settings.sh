@@ -153,6 +153,21 @@ if [[ "$has_main" == "0" ]]; then
   echo "    added the main branch policy"
 fi
 
+echo "==> Environment release: deployable from main only, no reviewer"
+# Release Please and the upgrade run in it (Jaws's platform-release.yml and platform-upgrade.yml),
+# and its secrets are the release and upgrade Apps' keys. Main only, so no branch or pull request
+# workflow reads them; no reviewer, so a merge to main still releases with no click.
+gh api -X PUT "repos/$REPO/environments/release" --input - > /dev/null <<'JSON'
+{ "deployment_branch_policy": { "protected_branches": false, "custom_branch_policies": true } }
+JSON
+has_main="$(gh api "repos/$REPO/environments/release/deployment-branch-policies" \
+  --jq '[.branch_policies[] | select(.name == "main")] | length')"
+if [[ "$has_main" == "0" ]]; then
+  gh api -X POST "repos/$REPO/environments/release/deployment-branch-policies" \
+    -f name=main -f type=branch > /dev/null
+  echo "    added the main branch policy"
+fi
+
 echo "==> Actions permissions: read-only token, no approving pull requests"
 gh api -X PUT "repos/$REPO/actions/permissions/workflow" \
   -f default_workflow_permissions=read \

@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.0](https://github.com/JWall-Engineering/platform/compare/v0.10.1...v0.11.0) (2026-12-01)
+
+
+### Features
+
+* **config:** create the jimmy, agent and braveheart mailboxes and sign mail with dkim ([#64](https://github.com/JWall-Engineering/platform/issues/64)) ([6606cae](https://github.com/JWall-Engineering/platform/commit/6606caefbec3d7790675c301fd28449da347eca3))
+
 ## [0.10.1](https://github.com/JWall-Engineering/platform/compare/v0.10.0...v0.10.1) (2026-12-01)
 
 

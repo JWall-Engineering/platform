@@ -18,16 +18,28 @@ email:
   provider: zoho
   domain: jwall.engineering
 
-  # The organization's mailboxes, its administrator's included, are declared
-  # in the next pull request, with the DKIM key: this one only publishes the
-  # records and has the release verify the domain.
-  mailboxes: {}
-  aliases: {}
+  # Each mailbox is a Mail Lite seat (3 bought). The organization's super
+  # administrator is the owner's own Zoho account, on another domain, which
+  # holds no seat and which jaws leaves alone.
+  mailboxes:
+    jimmy:
+      display_name: James Wallace
+    agent:                        # the coding agent's GitHub account
+      display_name: JWall Engineering Agent
+    braveheart:                   # the Braveheart Chess bot's accounts
+      display_name: Braveheart Chess
+
+  aliases:
+    admin: jimmy
+    support: jimmy
 
   dmarc:
-    policy: none
+    policy: none                  # raise once the reports look right
+    reports: admin                # aggregate reports go to admin, so to jimmy
 
   zoho:
     datacenter: us
     organization_id: "949374504"
     verification: zoho-verification=zb77229095.zmverify.zoho.com
+    dkim:                         # selectors made in Zoho's console; 2048-bit, public keys
+      zoho: "v=DKIM1; k=rsa; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAn62ELgLCqVowpnwLaDI7SYkgQWZilioG+KvnAksYiQib8FDNGFjCsbdpfEnAVdzUZkNYFGo7iUmSnQuRP0tR11cpK1zOL/Pj0vqikXEaP/oUyzz4DyarUFWMO9tK5yrkjaaur2Cq0ab3xFCPlhrxI55TzVhcMyKkwoR9YRIaOPIIxhj9M+qqP787yS/k71hzx90li1lYod6H02w1H5eo4Uop4Bwo3tu3Tjz5wEgALMJbCklk6fokMsaEw16OXlwM121pq9ma9XPRCW51uWxxbnB3/queuK9mh0qkTvVCr+DRmvc1tBse2DiwBTe5jjBdz2TwanlFtrGi0ftRluMCGwIDAQAB"

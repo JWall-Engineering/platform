@@ -72,7 +72,7 @@ their own shell ([owner/README.md](owner/README.md)).
 
 - The owner's Identity Center access is `aws.access` in `config/aws.yaml`, which
   `jaws identity apply` applies from the owner's shell only
-  ([Jaws's docs/identity.md](https://github.com/Jaws-Platform/jaws/blob/v0.87.1/docs/identity.md)). Never run `jaws identity plan` or `apply`;
+  ([Jaws's docs/identity.md](https://github.com/Jaws-Platform/jaws/blob/v0.90.0/docs/identity.md)). Never run `jaws identity plan` or `apply`;
   `owner/owner-access/` retired when that stack took its resources over.
 - Never display `owner/`, as Privacy says: the folder and the runbook beside it
   hold account IDs.

@@ -240,3 +240,28 @@ def test_the_check_of_the_tflint_pin_fails_on_planted_versions() -> None:
         pytest.fail(f"the check accepts {accepted}", pytrace=False)
     if _tflint_pin_problem([one]) is not None:
         pytest.fail("the check refuses one exact release", pytrace=False)
+
+
+def test_the_prod_environment_waits_for_the_owner() -> None:
+    """Every job that names `prod` waits for the owner's click: the owner who runs the script is its
+    required reviewer, and may approve their own deployments. It is the deploy gate of the
+    label-driven Claude tasks (JWall-Engineering/ai-automation, plan 03)."""
+    script = (REPO_ROOT / "scripts" / "apply-repo-settings.sh").read_text()
+    matched = re.search(
+        r'environments/prod" --input - > /dev/null <<JSON\n(.*?)\nJSON\n', script, re.DOTALL
+    )
+    if matched is None:
+        pytest.fail(
+            "apply-repo-settings.sh doesn't PUT the prod environment from a JSON body",
+            pytrace=False,
+        )
+    body = matched.group(1)
+    for needed in (
+        '"reviewers": [{ "type": "User", "id": ${owner_id} }]',
+        '"prevent_self_review": false',
+        '"custom_branch_policies": true',
+    ):
+        if needed not in body:
+            pytest.fail(f"the prod environment's body lacks {needed}", pytrace=False)
+    if 'owner_id="$(gh api user --jq .id)"' not in script:
+        pytest.fail("apply-repo-settings.sh doesn't look up the owner's id", pytrace=False)

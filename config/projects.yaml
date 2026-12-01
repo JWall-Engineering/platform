@@ -40,12 +40,6 @@ projects:
   jwallace145:
     owner_id: "35950238"
     projects:
-      main-site:
-        description: The personal site at jwall.engineering, built with Astro
-        type: site
-        repository: site
-        repository_id: "1413965497"
-        domain: jwall.engineering
       cs-survival-guide:
         description: A field guide to computer science fundamentals
         type: site
@@ -175,6 +169,12 @@ projects:
   JWall-Engineering:
     owner_id: "360529560"
     projects:
+      main-site:
+        description: The jwall.engineering website, personal and JWall Engineering LLC's, built with Astro
+        type: site
+        repository: site
+        repository_id: "1413965497"
+        domain: jwall.engineering
       business-documents:
         description: Business documents, mirrored to S3
         type: mirror

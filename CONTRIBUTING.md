@@ -117,9 +117,11 @@ Releases are managed by [Release Please](https://github.com/googleapis/release-p
   `platform-release.yml`, opens or updates a release pull request authored by
   `jwall-engineering-releases[bot]`: the **JWall Engineering Releases** GitHub
   App, owned by the `JWall-Engineering` organization (Contents and Pull
-  requests, read and write). The organization secrets `RELEASE_BOT_CLIENT_ID`
-  and `RELEASE_BOT_PRIVATE_KEY` are its credentials. CI runs on it like any
-  other pull request.
+  requests, read and write). Its credentials, `RELEASE_BOT_CLIENT_ID` and
+  `RELEASE_BOT_PRIVATE_KEY`, are secrets of the `release` environment, where
+  Release Please runs (Jaws v0.89.0 on). The organization's copies don't reach
+  this repository, so no branch or pull request workflow can read them. CI runs
+  on it like any other pull request.
 - **Merging the Release Please pull request is the deliberate, human-reviewed
   act that releases a version.** Nobody creates tags by hand.
 - **Merging it applies the platform,** at any hour. The release builds the
@@ -150,7 +152,8 @@ Releases are managed by [Release Please](https://github.com/googleapis/release-p
 - A ruleset, `live-tag`, on the tag `refs/tags/live` that blocks creating,
   updating and deleting it, with no bypass actors: a release tag outranks a
   branch of the same name, so a tag named `live` would win over the branch.
-- The `prod` environment, deployable from `main` only.
+- The `prod` environment, deployable from `main` only, with the owner as its required reviewer.
+- The `release` environment, deployable from `main` only, with no reviewer. It holds the release App's credentials.
 - A read-only default workflow token that cannot approve pull requests, and
   approval for every external contributor's workflow runs.
 

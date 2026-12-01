@@ -282,3 +282,41 @@ def test_the_release_environment_deploys_from_main_only() -> None:
         pytest.fail("the release environment isn't branch-policy only", pytrace=False)
     if "environments/release/deployment-branch-policies" not in script:
         pytest.fail("apply-repo-settings.sh doesn't keep release to main", pytrace=False)
+
+
+def test_the_release_environment_adds_the_main_policy_only_when_missing() -> None:
+    """The release environment's `main` branch policy is added once: the script looks it up by
+    name, and POSTs a policy for `main`, and no other branch, only when none is there."""
+    script = (REPO_ROOT / "scripts" / "apply-repo-settings.sh").read_text()
+    matched = re.search(
+        r'environments/release" --input - > /dev/null <<.JSON.\n.*?\nJSON\n(.*?)\necho "==>',
+        script,
+        re.DOTALL,
+    )
+    if matched is None:
+        pytest.fail("apply-repo-settings.sh doesn't PUT the release environment", pytrace=False)
+    after_put = matched.group(1)
+    guard = re.fullmatch(
+        r'has_main="\$\(gh api "repos/\$REPO/environments/release/deployment-branch-policies" \\\n'
+        r"\s+--jq '\[\.branch_policies\[\] \| select\(\.name == \"main\"\)\] \| length'\)\"\n"
+        r'if \[\[ "\$has_main" == "0" \]\]; then\n'
+        r"(?P<then>.*?)\n"
+        r"fi",
+        after_put.strip(),
+        re.DOTALL,
+    )
+    if guard is None:
+        pytest.fail(
+            "the release environment's policy isn't added under a has_main == 0 lookup of main",
+            pytrace=False,
+        )
+    posts = re.findall(
+        r'gh api -X POST "repos/\$REPO/environments/release/deployment-branch-policies" \\\n'
+        r"\s+(.*?) > /dev/null",
+        guard.group("then"),
+    )
+    if posts != ["-f name=main -f type=branch"]:
+        pytest.fail(
+            f"the guard holds {len(posts)} policy POST(s), not one for the main branch",
+            pytrace=False,
+        )

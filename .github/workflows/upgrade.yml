@@ -31,4 +31,4 @@ jobs:
       # The upgrades App's client ID, which isn't secret.
       app-client-id: Iv23liIAx2jIM3Uq7nMC
     secrets:
-      app-private-key: ${{ secrets.UPGRADES_APP_PRIVATE_KEY }}
+      UPGRADES_APP_PRIVATE_KEY: ${{ secrets.UPGRADES_APP_PRIVATE_KEY }} # release's, under the same name

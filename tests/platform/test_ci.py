@@ -265,3 +265,20 @@ def test_the_prod_environment_waits_for_the_owner() -> None:
             pytest.fail(f"the prod environment's body lacks {needed}", pytrace=False)
     if 'owner_id="$(gh api user --jq .id)"' not in script:
         pytest.fail("apply-repo-settings.sh doesn't look up the owner's id", pytrace=False)
+
+
+def test_the_release_environment_deploys_from_main_only() -> None:
+    """Release Please and the upgrade run in `release`, whose secrets are the release and upgrade
+    Apps' keys. It deploys from main only, so no branch or pull request workflow reads them; it
+    needs no reviewer, so a merge to main still releases with no click."""
+    script = (REPO_ROOT / "scripts" / "apply-repo-settings.sh").read_text()
+    matched = re.search(
+        r'environments/release" --input - > /dev/null <<.JSON.\n(.*?)\nJSON\n', script, re.DOTALL
+    )
+    if matched is None:
+        pytest.fail("apply-repo-settings.sh doesn't PUT the release environment", pytrace=False)
+    body = matched.group(1)
+    if '"custom_branch_policies": true' not in body or "reviewers" in body:
+        pytest.fail("the release environment isn't branch-policy only", pytrace=False)
+    if "environments/release/deployment-branch-policies" not in script:
+        pytest.fail("apply-repo-settings.sh doesn't keep release to main", pytrace=False)

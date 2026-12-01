@@ -111,7 +111,7 @@ HUB_CALLERS = (
         "platform-upgrade.yml",
         "app-client-id",
         UPGRADES_APP_CLIENT_ID,
-        "app-private-key",
+        "UPGRADES_APP_PRIVATE_KEY",
         "UPGRADES_APP_PRIVATE_KEY",
     ),
     ("release.yml", "release", "platform-release.yml", *_DEPLOYMENTS_APP),

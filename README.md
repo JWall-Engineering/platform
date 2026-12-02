@@ -45,15 +45,16 @@ Its pin, the `FROM` line's tag and digest, moves only with every workflow pin, i
 `release.yml` calls Jaws's `platform-release.yml` on every push to `main`. It replaced `release-please.yml` at the takeover, with the same config and manifest.
 
 - **The release PR.** Each push runs Release Please as the release App, JWall Engineering Releases, which opens or updates the release pull request. A `feat` or a `fix` cuts a release, and so does a Jaws upgrade, which commits as `fix(deps)`.
-- **Merging the release PR applies the platform,** at any hour. The monitoring node is stopped from 00:00 to 08:00, and a release then stores its new configuration, which the node picks up when it starts: from Jaws v0.87.1, being stopped no longer replaces it. In the `prod` environment, one job at a time, the release:
+- **Merging the release PR applies the platform,** at any hour. The monitoring node is stopped from 00:00 to 08:00, and a release then stores its new configuration, which the node picks up when it starts: from Jaws v0.87.1, being stopped no longer replaces it. One job at a time, the release:
   1. builds the release commit's image and pushes it to `jaws-platform` as `sha-<commit>`;
   2. applies the foundation with that build (`Terraform apply`);
   3. moves the image's `current` tag to the build;
   4. moves the `live` branch, which projects call the hub at, to the release commit, as the deployments App, JWall Engineering Deployments, `live`'s only bypass actor;
   5. applies monitoring with the build (`Monitoring apply`), once the foundation's apply has succeeded, whatever the moves did.
+- **One approval per release.** Only `Terraform apply` runs in `prod`, which waits for the owner. The build, the moves of `current` and `live`, and the monitoring and email applies run in `prod-rollout`, which deploys from `main` only and has no reviewer, so the rest of the release runs without stopping (from Jaws v0.94.0, ai-automation #87). Only the release reaches `prod-rollout`; the rollback, the by-hand applies and the sweep stay in `prod`.
 - **A failed job** is re-run from the run's page, with "Re-run failed jobs". Re-running all the jobs would run Release Please again, which then releases nothing, and the rest would skip. A re-run reuses the build its first attempt pushed. Once a newer release is live, a re-run of an older one stops before it changes anything, so re-run failed releases newest first, or roll back.
 - **A rollback** goes back to one of the last ten releases, whose builds the image keeps. Run `rollback.yml` on `main`, in the Actions tab or with `gh workflow run rollback.yml --ref main -f commit=<the release commit's full SHA>`. It moves `live` back to the commit, by force, then `current` to that commit's build. It applies nothing: to undo what a release applied, release a fix. From their next start, the sweep and the by-hand applies run the older build, so the next sweep re-applies the older configuration's data access.
-- **The deployments App's key,** `LIVE_APP_PRIVATE_KEY`, is a secret of `prod` alone, which deploys only from `main`. The release and the rollback pass it under that name, and the App's client ID as a literal.
+- **The deployments App's key,** `LIVE_APP_PRIVATE_KEY`, is a secret of `prod-rollout` (the release's `live` job) and of `prod` (the rollback), which both deploy only from `main`. The release and the rollback pass it under that name, and the App's client ID as a literal.
 
 ## By-hand applies and the sweep
 

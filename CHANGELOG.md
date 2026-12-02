@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.15.0](https://github.com/JWall-Engineering/platform/compare/v0.14.0...v0.15.0) (2026-12-02)
+
+
+### Features
+
+* **config:** add the internal private site, with two business-documents folders ([#103](https://github.com/JWall-Engineering/platform/issues/103)) ([febaf5e](https://github.com/JWall-Engineering/platform/commit/febaf5eb169422a9d5b4465bcef08fa6d46b6b03))
+
 ## [0.14.0](https://github.com/JWall-Engineering/platform/compare/v0.13.1...v0.14.0) (2026-12-02)
 
 

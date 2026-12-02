@@ -58,7 +58,7 @@ the full standard is the
 - A check that compares owner values fails with `pytest.fail(<a file, field or count>, pytrace=False)`, never a bare `assert`, whose report prints both sides.
 - Run pytest with `-q`, never `-v`: test IDs can carry values. Never pass `-l`, `--showlocals` or `--tb=long`: the default is `--tb=short` (`pyproject.toml`), and the others print a raising helper's arguments.
 - Read CI as you need to, through the email mask: its conclusions (`gh pr checks`, `gh run view <id> --json jobs`), and a job's `--log` or `--log-failed`, its step summary and its plan comment. That holds for every job: `platform / …`, `release / …`, `rollback / …`, `apply / …`, `sweep / …` and the owner folders' jobs. Account IDs, ARNs and GitHub numeric IDs aren't secrets, so they need no mask (the owner's decision, 2026-11-29). Email addresses are private, and a log, summary or plan can quote one from `config/`. So pipe each one through `sed -E 's/[[:alnum:]][[:alnum:]._%+-]*@[[:alnum:].-]+\.[[:alpha:]]{2,}/<email>/g'` before you read it or pass it on. A failing `platform / Platform check` quotes both values on a disagreement (`platform check --root`): print no `config/` value but the account without a reason.
-- Read an upgrade or bump pull request with `gh pr diff --name-only`, or through the mask. Never run `gh pr diff` or `git diff` in full over it: a bump changes the `uses:` line of twelve callers whose `account-id` sits three lines below, inside the default context.
+- Read an upgrade or bump pull request with `gh pr diff --name-only`, or through the mask. Never run `gh pr diff` or `git diff` in full over it: a bump changes the `uses:` line of thirteen callers whose `account-id` sits three lines below, inside the default context.
 - Silence `terraform validate` and tflint, and keep only `terraform test`'s last line: their errors and findings quote the source.
 - Send the stderr of a `docker run` that reads the configuration nowhere: a configuration error can quote values.
 - Never open or list a folder that holds an App's key. The keys are the owner's.
@@ -100,9 +100,9 @@ The callers in `.github/workflows/` call Jaws's workflows as the platform: the
 hub's own, `ci.yml`, `upgrade.yml` and the five applying callers, `release.yml`,
 `rollback.yml`, `bot-apply.yml`, `databricks-apply.yml` and `sweep.yml`
 (README.md, "Releases and rollbacks" and "By-hand applies and the sweep"), and
-the eight project-facing callers (README.md, "For project teams"). Twelve spell the
+the nine project-facing callers (README.md, "For project teams"). Thirteen spell the
 platform's account ID, as the literal `account-id`: the five applying callers,
-and the seven project-facing callers that run the image.
+and the eight project-facing callers that run the image.
 
 - Never display a caller. Read one only through the mask, which hides the
   account:

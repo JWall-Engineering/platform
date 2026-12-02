@@ -1,12 +1,12 @@
 """The hub's callers of Jaws's workflows, at the release the Dockerfile pins.
 
 ci.yml's `platform` checks and plans every pull request, upgrade.yml's `upgrade` opens the Jaws
-upgrade, the eight project-facing callers are what a project calls, and the five applying callers
+upgrade, the nine project-facing callers are what a project calls, and the five applying callers
 release, roll back, apply by hand and sweep the platform. Each offers what its Jaws workflow
 takes but the platform's own inputs, passes it through by name, and grants what that workflow's
 jobs ask.
 
-Twelve of the hub's fifteen callers spell the platform's account ID: the seven project-facing
+Thirteen of the hub's sixteen callers spell the platform's account ID: the eight project-facing
 ones that run the image, and the five applying ones. So a check that reads a caller fails naming a
 file, a job and a key, never a value, and a helper that takes a caller's document hides its
 frame, whose arguments pytest prints.
@@ -47,6 +47,7 @@ PROJECT_FACING = (
     "container-release",
     "mirror-plan",
     "mirror-sync",
+    "private-site-deploy",
 )
 PLATFORM_INPUTS = {"platform-image", "account-id", "name-root", "check-prefix", "app-client-id"}
 ROLE_OVERRIDES = {"plan-role-arn", "preview-role-arn", "apply-role-arn", "release-role-arn"}
@@ -65,6 +66,7 @@ JOBS = {
     "container-release": "release",
     "mirror-plan": "plan",
     "mirror-sync": "sync",
+    "private-site-deploy": "deploy",
 }
 #: The callers that apply the platform, each calling Jaws's platform-<caller>.yml: the release
 #: on each push to main, the rollback and the two applies by hand, and the sweep.
@@ -501,7 +503,7 @@ def test_live_moves_with_the_deployments_app_only(name: str) -> None:
 
 def test_every_jaws_call_is_at_the_dockerfile_s_tag() -> None:
     """One Jaws version (plan 05 ruling 11): each call of a Jaws workflow is at the Dockerfile's
-    tag, the hub's own seven as well as the eight a project calls, and CALLERS lists every one."""
+    tag, the hub's own seven as well as the nine a project calls, and CALLERS lists every one."""
     tag = pinned_release()[1]
     found = set()
     for path in _hub_workflows():

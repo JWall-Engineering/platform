@@ -29,11 +29,17 @@ monitoring:
     aws: true
     databricks: true
     budgets:
-      total: 100
+      providers:
+        aws: 250
+        databricks: 50
+      # total: left out, so it is the providers' sum, 300
     anomaly_floor_usd: 2
   slack:
     channels:
       platform: /jaws/monitoring/slack/platform
       costs: /jaws/monitoring/slack/costs
     routes: { host: platform, pipeline: platform, cost: costs }
-  # thresholds: overrides of the module's defaults (spec 6.8), by name
+  thresholds:                                             # overrides of the module's defaults (spec 6.8), by name
+    budget_spent_percent: { warning: 80, critical: 100 }  # the defaults, stated on purpose
+  alerts:
+    budget_forecast: false                                # alert on actual spend only, not the month-end forecast

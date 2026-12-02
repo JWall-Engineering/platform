@@ -784,3 +784,38 @@ def test_no_caller_holds_a_concurrency_group_its_jaws_workflow_holds() -> None:
                     f"{path.name} holds {', '.join(shared)}, which job {job_id}'s {called} holds",
                     pytrace=False,
                 )
+
+
+#: The environment without a reviewer that a release's jobs after its one approval run in.
+ROLLOUT = "prod-rollout"
+
+
+def _environments(document: dict[str, Any]) -> set[str]:
+    named = set()
+    for job in (document.get("jobs") or {}).values():
+        environment = job.get("environment") if isinstance(job, dict) else None
+        if isinstance(environment, dict):
+            environment = environment.get("name")
+        if isinstance(environment, str):
+            named.add(environment)
+    return named
+
+
+def test_only_the_release_reaches_prod_rollout() -> None:
+    """`prod-rollout` has no reviewer (JWall-Engineering/ai-automation#87). Only the release may
+    reach it, which runs on a push to main alone, so only the owner's merge starts it. What a
+    write-role account can start, the by-hand applies and the sweep, stays in `prod`, which waits
+    for the owner. No hub workflow names it itself."""
+    naming = sorted(path.name for path in WORKFLOWS.glob("*.yml") if ROLLOUT in path.read_text())
+    if naming:
+        pytest.fail(f"{', '.join(naming)} name {ROLLOUT}", pytrace=False)
+    for name, job_id, called in CALLERS:
+        if name == "release.yml":
+            continue
+        if ROLLOUT in _environments(jaws_workflow(called)):
+            pytest.fail(
+                f"{name}: job {job_id} calls {called}, which runs in {ROLLOUT}", pytrace=False
+            )
+    for name in ("rollback", "bot-apply", "databricks-apply", "sweep"):
+        if _environments(jaws_workflow(f"platform-{name}.yml")) != {"prod"}:
+            pytest.fail(f"platform-{name}.yml doesn't run in prod alone", pytrace=False)

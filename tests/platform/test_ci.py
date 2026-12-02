@@ -282,3 +282,24 @@ def test_the_release_environment_deploys_from_main_only() -> None:
         pytest.fail("the release environment isn't branch-policy only", pytrace=False)
     if "environments/release/deployment-branch-policies" not in script:
         pytest.fail("apply-repo-settings.sh doesn't keep release to main", pytrace=False)
+
+
+def test_the_prod_rollout_environment_deploys_from_main_only() -> None:
+    """A release's jobs after its one approval run in `prod-rollout` (JWall-Engineering/
+    ai-automation#87). It has no reviewer, so a release stops once, at the foundation's apply in
+    `prod`; it deploys from main only, so no branch workflow reaches its roles or its key."""
+    script = (REPO_ROOT / "scripts" / "apply-repo-settings.sh").read_text()
+    matched = re.search(
+        r'environments/prod-rollout" --input - > /dev/null <<.JSON.\n(.*?)\nJSON\n',
+        script,
+        re.DOTALL,
+    )
+    if matched is None:
+        pytest.fail(
+            "apply-repo-settings.sh doesn't PUT the prod-rollout environment", pytrace=False
+        )
+    body = matched.group(1)
+    if '"custom_branch_policies": true' not in body or "reviewers" in body:
+        pytest.fail("the prod-rollout environment isn't branch-policy only", pytrace=False)
+    if "environments/prod-rollout/deployment-branch-policies" not in script:
+        pytest.fail("apply-repo-settings.sh doesn't keep prod-rollout to main", pytrace=False)

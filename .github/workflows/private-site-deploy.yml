@@ -1,0 +1,49 @@
+name: Private site deploy
+
+# A private site's deploy: Jaws's private-site-deploy.yml, at the Dockerfile's tag, run
+# as the platform. It uploads the site's built artifact to its bucket's `prod/` prefix
+# as its sync role, then invalidates what changed. Only the head of the project's
+# default branch deploys.
+#
+# A private-site project calls it from its workflow for pushes to its default branch,
+# after the job that builds and uploads the artifact:
+#
+#   uses: JWall-Engineering/platform/.github/workflows/private-site-deploy.yml@live
+#   with:
+#     artifact: <the artifact's name>
+#
+# The project's repository may be private: the job checks it out with the run's own
+# token, and the hub never reads it. This caller holds no concurrency group: Jaws's
+# job holds `private-site-deploy`, and GitHub cancels a caller that holds the group of
+# a job it calls. The platform's identity is spelled as literals: a project's run can
+# read neither the hub's variables nor its configuration. The hub's CI holds each to the
+# configuration (`jaws platform check`).
+
+on:
+  workflow_call:
+    inputs:
+      artifact:
+        description: The name of the artifact, uploaded earlier in the calling workflow, that holds the built site (index.html at its root).
+        required: true
+        type: string
+      debug:
+        description: Console log at debug level.
+        required: false
+        type: boolean
+        default: false
+
+permissions: {}
+
+jobs:
+  deploy:
+    permissions:
+      contents: read
+      id-token: write # the sync role, through OIDC
+    uses: Jaws-Platform/jaws/.github/workflows/private-site-deploy.yml@v0.96.0
+    with:
+      platform-image: jaws-platform
+      account-id: "570327089884"
+      name-root: jaws
+      check-prefix: jwall
+      artifact: ${{ inputs.artifact }}
+      debug: ${{ inputs.debug }}

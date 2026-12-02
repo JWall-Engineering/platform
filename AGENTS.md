@@ -50,10 +50,25 @@ the full standard is the
 - **Never run `scripts/apply-repo-settings.sh`.** It is the owner's. Never
   create Apps, secrets, environments or rulesets.
 
+## The configuration
+
+`config/` is how the platform is driven: it holds the values the hub feeds
+into Jaws, which creates and manages the infrastructure. Most platform changes
+are a change to it, so editing it is ordinary agent work.
+
+- Edit any `config/` file through a pull request with the `config` scope,
+  like any other change. The owner merges it. The release, the sweep or a
+  by-hand apply then puts it into effect (README.md, "The freeze is over").
+- Check it with `npm test` and the hub's tests. CI's `platform / Platform check`
+  and plans show what it changes; read them through the email mask (Privacy).
+- A change that adds, changes or moves an email address is the owner's. Name
+  the field in the pull request and leave the value to them.
+
 ## Privacy
 
-- Never print a value from `config/`, and never name an individual `config/` file in a command. Copy whole directories, and verify with tree hashes and with checks that name a file, a field or a count.
-- An edit to one configuration file is the owner's.
+- Email addresses in `config/` are private; account IDs aren't (the CI bullet below). Read a `config/` file, or a diff of one, only through the email mask, the `sed` in the CI bullet below: `sed -E '<mask>' config/<file>`, `git diff -- config/ | sed -E '<mask>'`. Never write, copy or move an email address.
+- Before you open a `config/` file with a file-reading or file-editing tool, count its addresses: `grep -cE '[[:alnum:]._%+-]+@[[:alnum:].-]+\.[[:alpha:]]{2,}' config/<file>`. Those tools show the file unmasked, so use them only on a file whose count is 0. Change any other file from the shell (`perl -pi`, `yq -i`), and read the result through the mask.
+- A check that compares `config/` values names a file, a field or a count, never a value. Copy whole directories, and verify a copy with tree hashes.
 - Never display `owner/`, the runbooks, or the callers' `account-id` lines. They hold account IDs. Use `git diff --stat`, never a full diff, `git show` or `cat` of them, and read a caller through the mask: `sed -E 's/^( *account-id: )"[0-9]{12}"/\1"<account>"/' <caller>`.
 - A check that compares owner values fails with `pytest.fail(<a file, field or count>, pytrace=False)`, never a bare `assert`, whose report prints both sides.
 - Run pytest with `-q`, never `-v`: test IDs can carry values. Never pass `-l`, `--showlocals` or `--tb=long`: the default is `--tb=short` (`pyproject.toml`), and the others print a raising helper's arguments.

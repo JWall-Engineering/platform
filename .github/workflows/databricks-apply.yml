@@ -36,7 +36,7 @@ jobs:
     permissions:
       contents: read
       id-token: write # the project's apply role, through OIDC
-    uses: Jaws-Platform/jaws/.github/workflows/platform-databricks-apply.yml@v0.91.0
+    uses: Jaws-Platform/jaws/.github/workflows/platform-databricks-apply.yml@v0.92.0
     with:
       platform-image: jaws-platform
       account-id: "570327089884"

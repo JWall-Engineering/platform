@@ -32,9 +32,45 @@
 # for owner-access, which grants the owner admin access to them; jaws builds
 # nothing there and no run addresses them. Projects choosing their own
 # environments from this registry is #294.
+#
+# `contacts` and `primary_contact` are every registry account's alternate
+# contacts (billing, security, operations) and primary contact: Jaws's
+# docs/accounts.md. Both are defaults for every account; an account may
+# override them beside its account_id. `jaws accounts plan|apply`, run only from
+# the owner's shell in the management account, applies them; no CI role or
+# workflow reaches it. The alternate contacts' addresses are aliases to jimmy
+# (config/email.yaml). The address is the LLC's filed principal office.
 
 aws:
   primary: JWall-Engineering/production
+  contacts:
+    billing:
+      name: James Wallace
+      title: Owner
+      email: billing@jwall.engineering
+      phone: "+1-317-900-3114"
+    security:
+      name: James Wallace
+      title: Owner
+      email: security@jwall.engineering
+      phone: "+1-317-900-3114"
+    operations:
+      name: James Wallace
+      title: Owner
+      email: operations@jwall.engineering
+      phone: "+1-317-900-3114"
+  primary_contact:
+    full_name: James Wallace
+    company_name: JWall Engineering LLC
+    website_url: https://jwall.engineering
+    address:
+      line1: 180 Madison St
+      line2: Unit 215
+      city: Denver
+      state_or_region: CO
+      postal_code: "80206"
+      country_code: US
+    phone: "+1-317-900-3114"
   access:
     roles:
       administrator:

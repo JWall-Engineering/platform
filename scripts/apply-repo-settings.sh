@@ -7,8 +7,9 @@
 #
 #   scripts/apply-repo-settings.sh [owner/repo]
 #
-# Besides the conventions' settings it applies the `live` ruleset, the `prod`
-# environment and the Actions permissions the hub needs. It is the owner's to
+# Besides the conventions' settings it applies the `live` ruleset, the `prod`,
+# `prod-rollout` and `release` environments and the Actions permissions the hub
+# needs. It is the owner's to
 # run (hand-off H5); nothing else runs it.
 #
 # IS_TEMPLATE=true also marks the repository as a template repository; the
@@ -149,6 +150,23 @@ has_main="$(gh api "repos/$REPO/environments/prod/deployment-branch-policies" \
   --jq '[.branch_policies[] | select(.name == "main")] | length')"
 if [[ "$has_main" == "0" ]]; then
   gh api -X POST "repos/$REPO/environments/prod/deployment-branch-policies" \
+    -f name=main -f type=branch > /dev/null
+  echo "    added the main branch policy"
+fi
+
+echo "==> Environment prod-rollout: deployable from main only, no reviewer"
+# A release's jobs after its one approval: Jaws's platform-release.yml runs its apply in prod, which
+# waits for the owner, and its image, current, live, monitoring-apply and email-apply jobs here.
+# Only the release names it, and the release runs only on a push to main, which only the owner's
+# merge makes; main only, so no branch workflow reaches it. Its secret is the deployments App's
+# key, LIVE_APP_PRIVATE_KEY, for the release's live job (prod keeps its own for the rollback).
+gh api -X PUT "repos/$REPO/environments/prod-rollout" --input - > /dev/null <<'JSON'
+{ "deployment_branch_policy": { "protected_branches": false, "custom_branch_policies": true } }
+JSON
+has_main="$(gh api "repos/$REPO/environments/prod-rollout/deployment-branch-policies" \
+  --jq '[.branch_policies[] | select(.name == "main")] | length')"
+if [[ "$has_main" == "0" ]]; then
+  gh api -X POST "repos/$REPO/environments/prod-rollout/deployment-branch-policies" \
     -f name=main -f type=branch > /dev/null
   echo "    added the main branch policy"
 fi

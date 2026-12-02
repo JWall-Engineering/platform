@@ -153,6 +153,7 @@ Releases are managed by [Release Please](https://github.com/googleapis/release-p
   updating and deleting it, with no bypass actors: a release tag outranks a
   branch of the same name, so a tag named `live` would win over the branch.
 - The `prod` environment, deployable from `main` only, with the owner as its required reviewer.
+- The `prod-rollout` environment, deployable from `main` only, with no reviewer. A release's jobs after its one approval run there, and it holds the deployments App's key for the release's `live` job.
 - The `release` environment, deployable from `main` only, with no reviewer. It holds the release App's credentials.
 - A read-only default workflow token that cannot approve pull requests, and
   approval for every external contributor's workflow runs.

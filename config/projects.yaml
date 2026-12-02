@@ -180,3 +180,14 @@ projects:
         type: mirror
         repository: business-documents
         repository_id: "1477509991"
+        mirror:
+          readers:
+            internal: [documents/formation/, documents/compliance/]
+      internal:
+        description: The internal site, behind a sign-in
+        type: private-site
+        repository: internal
+        repository_id: "1480603933"
+        domain: internal.jwall.engineering
+        sign_in:
+          users: [jwallace145]

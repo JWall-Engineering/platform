@@ -34,7 +34,7 @@ jobs:
     permissions:
       contents: read
       id-token: write # the infra and monitoring apply roles, through OIDC
-    uses: Jaws-Platform/jaws/.github/workflows/platform-release.yml@v0.93.0
+    uses: Jaws-Platform/jaws/.github/workflows/platform-release.yml@v0.94.0
     with:
       platform-image: jaws-platform
       account-id: "570327089884"

@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.16.0](https://github.com/JWall-Engineering/platform/compare/v0.15.0...v0.16.0) (2026-12-02)
+
+
+### Features
+
+* **config:** manage the aws accounts' alternate and primary contacts ([#106](https://github.com/JWall-Engineering/platform/issues/106)) ([386803c](https://github.com/JWall-Engineering/platform/commit/386803c11fe81f09f5c3a3ebd199760daeb0bb5a))
+
 ## [0.15.0](https://github.com/JWall-Engineering/platform/compare/v0.14.0...v0.15.0) (2026-12-02)
 
 

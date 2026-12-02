@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.13.0](https://github.com/JWall-Engineering/platform/compare/v0.12.2...v0.13.0) (2026-12-02)
+
+
+### Features
+
+* **config:** register pi's development and production accounts ([#94](https://github.com/JWall-Engineering/platform/issues/94)) ([0373bfd](https://github.com/JWall-Engineering/platform/commit/0373bfd2fb404f75f4ebcab77bd7701967527c32))
+
 ## [0.12.2](https://github.com/JWall-Engineering/platform/compare/v0.12.1...v0.12.2) (2026-12-02)
 
 

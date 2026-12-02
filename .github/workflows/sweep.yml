@@ -25,7 +25,7 @@ jobs:
     permissions:
       contents: read
       id-token: write # the data-access apply role, through OIDC
-    uses: Jaws-Platform/jaws/.github/workflows/platform-sweep.yml@v0.93.0
+    uses: Jaws-Platform/jaws/.github/workflows/platform-sweep.yml@v0.94.0
     with:
       platform-image: jaws-platform
       account-id: "570327089884"

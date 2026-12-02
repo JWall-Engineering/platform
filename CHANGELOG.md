@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.18.0](https://github.com/JWall-Engineering/platform/compare/v0.17.0...v0.18.0) (2026-12-02)
+
+
+### Features
+
+* **config:** grant the internal site the business-documents spending folder ([#113](https://github.com/JWall-Engineering/platform/issues/113)) ([ddc0fc6](https://github.com/JWall-Engineering/platform/commit/ddc0fc61c5f51750fcbcce4de3ccb4e13783871d))
+
 ## [0.17.0](https://github.com/JWall-Engineering/platform/compare/v0.16.0...v0.17.0) (2026-12-02)
 
 

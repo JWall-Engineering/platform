@@ -32,6 +32,9 @@ email:
   aliases:
     admin: jimmy
     support: jimmy
+    billing: jimmy                # AWS accounts' alternate contacts (config/aws.yaml)
+    security: jimmy
+    operations: jimmy
 
   dmarc:
     policy: none                  # raise once the reports look right

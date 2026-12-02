@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.14.0](https://github.com/JWall-Engineering/platform/compare/v0.13.1...v0.14.0) (2026-12-02)
+
+
+### Features
+
+* **workflows:** add the private site deploy caller ([#100](https://github.com/JWall-Engineering/platform/issues/100)) ([a2b164d](https://github.com/JWall-Engineering/platform/commit/a2b164ddc1c62699e66d91282645faa3feda0232))
+
+
+### Bug Fixes
+
+* **deps:** upgrade jaws to v0.96.0 ([#101](https://github.com/JWall-Engineering/platform/issues/101)) ([fede9ea](https://github.com/JWall-Engineering/platform/commit/fede9ea8d6a685aad5c18a44728fd093073aa1bf))
+
 ## [0.13.1](https://github.com/JWall-Engineering/platform/compare/v0.13.0...v0.13.1) (2026-12-02)
 
 

@@ -12,7 +12,23 @@ locals {
     for name in sort(fileset(local.tool_config_dir, "*.yaml")) :
     yamldecode(file("${local.tool_config_dir}/${name}"))
   ]...)
-  accounts = local.tool_config.aws.accounts
+  # Every account in the registry by name (jaws.settings.AwsSection.registry):
+  # each account of aws.organizations as <organization>/<type>, or aws.accounts as written.
+  accounts = try(merge([
+    for organization, accounts in local.tool_config.aws.organizations : {
+      for type, account in accounts : "${organization}/${type}" => {
+        type           = type
+        account_id     = account.account_id
+        admin_role_arn = try(account.admin_role_arn, null)
+      }
+    }
+    ]...), {
+    for name, account in local.tool_config.aws.accounts : name => {
+      type           = account.type
+      account_id     = account.account_id
+      admin_role_arn = try(account.admin_role_arn, null)
+    }
+  })
 
   account_id         = one([for account in values(local.accounts) : account.account_id if account.type == "management"])
   primary_account_id = local.accounts[local.tool_config.aws.primary].account_id

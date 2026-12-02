@@ -182,7 +182,7 @@ projects:
         repository_id: "1477509991"
         mirror:
           readers:
-            internal: [documents/formation/, documents/compliance/]
+            internal: [documents/formation/, documents/compliance/, spending/]
       internal:
         description: The internal site, behind a sign-in
         type: private-site

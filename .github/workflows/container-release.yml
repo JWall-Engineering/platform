@@ -51,7 +51,7 @@ jobs:
     permissions:
       contents: read
       id-token: write # the release role, through OIDC
-    uses: Jaws-Platform/jaws/.github/workflows/container-release.yml@v0.92.0
+    uses: Jaws-Platform/jaws/.github/workflows/container-release.yml@v0.93.0
     with:
       platform-image: jaws-platform
       account-id: "570327089884"

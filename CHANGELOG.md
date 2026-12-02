@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.17.0](https://github.com/JWall-Engineering/platform/compare/v0.16.0...v0.17.0) (2026-12-02)
+
+
+### Features
+
+* **config:** set per-provider budgets and turn off the forecast alert ([#110](https://github.com/JWall-Engineering/platform/issues/110)) ([c4882c7](https://github.com/JWall-Engineering/platform/commit/c4882c7833a20a4e35f0c58a5af7c8fd61b424ff))
+
 ## [0.16.0](https://github.com/JWall-Engineering/platform/compare/v0.15.0...v0.16.0) (2026-12-02)
 
 

@@ -34,7 +34,7 @@
 # environments from this registry is #294.
 
 aws:
-  primary: production
+  primary: JWall-Engineering/production
   access:
     roles:
       administrator:
@@ -50,26 +50,42 @@ aws:
         email: jimmy.wallace145@gmail.com
         owner: true
         grants:
-          management: [administrator, read_only]
-          production: [administrator, read_only]
-          development: [administrator, read_only]
-  accounts:
-    management:
-      type: management
-      account_id: "650503560686"
+          JWall-Engineering/management: [administrator, read_only]
+          JWall-Engineering/production: [administrator, read_only]
+          JWall-Engineering/development: [administrator, read_only]
+          Jaws-Platform/development: [administrator, read_only]
+          Jaws-Platform/production: [administrator, read_only]
+          Braveheart-Chess/development: [administrator, read_only]
+          Braveheart-Chess/production: [administrator, read_only]
+  organizations:
+    JWall-Engineering:
+      management:
+        account_id: "650503560686"
       # Holds AWS Organizations and IAM Identity Center, and with them
       # owner-access/ and its state (docs/owner-access.md). Everything jaws
       # built here moved to the production account and was retired on
       # 2026-11-21 (README, "History"). The owner signs in to it as jwall-admin.
-      description: AWS Organizations, IAM Identity Center, and owner-access and its state
-    production:
-      type: production
-      account_id: "570327089884"
-      admin_role_arn: arn:aws:iam::570327089884:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_AdministratorAccess_013589f39f92382a
+        description: AWS Organizations, IAM Identity Center, and owner-access and its state
+      production:
+        account_id: "570327089884"
+        admin_role_arn: arn:aws:iam::570327089884:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_AdministratorAccess_013589f39f92382a
       # The JWall Engineering production account. The owner signs in to it as jaws-prod.
-      description: Everything jaws builds
-    development:
-      type: development
-      account_id: "859674017655"
+        description: Everything jaws builds
+      development:
+        account_id: "859674017655"
       # Nothing is built here yet. The owner signs in to it as jaws-dev.
-      description: Console and CLI access for the owner, such as asking for EC2 quotas
+        description: Console and CLI access for the owner, such as asking for EC2 quotas
+    Jaws-Platform:
+      development:
+        account_id: "611987429479"
+        description: Jaws's development environment
+      production:
+        account_id: "788943523980"
+        description: Jaws's production environment
+    Braveheart-Chess:
+      development:
+        account_id: "953342014758"
+        description: Braveheart's development environment
+      production:
+        account_id: "635802878754"
+        description: Braveheart's production environment

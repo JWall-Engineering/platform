@@ -85,7 +85,7 @@ def test_their_state_keys_are_their_reserved_prefixes() -> None:
 
 def _owner_only_bucket() -> str:
     """The management account's owner-only bucket, `jaws-owner-access-state-<its ID>`."""
-    accounts = platform_settings().aws.accounts.values()
+    accounts = platform_settings().aws.registry.values()
     management = next((account for account in accounts if account.type == "management"), None)
     if management is None:
         pytest.fail("config/ names no management account", pytrace=False)

@@ -30,7 +30,7 @@ Each section lives in one file. Workflows and scripts read some sections from th
 
 **The freeze is over.** Until the takeover, `config/` and `datasets/` stayed `jaws`'s at the pinned release. The hub's first release ended it, and the hub now applies the platform. So every change to either is a hub pull request. What applies it depends on what it changes: the release after its merge applies the foundation and monitoring ("Releases and rollbacks"), the first sweep after that release moves `current` applies data access, a bot, research or Databricks project's stacks wait for its next by-hand apply ("By-hand applies and the sweep"), and a site's for its next release. `jaws`'s copy is gone: its cleanup deleted it.
 
-**Who edits it.** A person edits a configuration file, by hand. An agent never prints one, since the files hold the owner's account IDs and other identifying values. It copies whole directories and checks them by tree hash. Its checks' failures name a file, a field or a count, never a value.
+**Who edits it.** People and agents both edit it, through a pull request that the owner merges. `config/` is how the platform is driven, so most platform changes are a change to it. The files hold email addresses, which are private. An agent reads them only through an email mask, never writes an address, and leaves any change to one to the owner ([AGENTS.md](AGENTS.md), "The configuration"). Its checks' failures name a file, a field or a count, never a value.
 
 ## The image
 

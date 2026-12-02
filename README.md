@@ -133,15 +133,27 @@ bucket, the image repository and the `jwall.engineering` zone. A run never
 chooses an account, and every workflow builds its role ARNs from
 `jaws config env`.
 
-Each account in the registry has a free-form name, a type (`management`,
-`development`, `staging` or `production`; at most one is `management`) and its
-ID. The registry also records the organization's other two accounts, where
-jaws builds nothing and no run goes:
+The registry is grouped by the GitHub organization that owns each account
+(`aws.organizations`), with the same names as the owners in
+`config/projects.yaml`. Under each organization, the key is the account's type
+(`management`, `development`, `staging` or `production`; at most one
+`management` in all), and an account is named `<organization>/<type>` in
+`primary` and in the owner's grants. The primary is
+`JWall-Engineering/production`. The registry also records accounts where jaws
+builds nothing and no run goes:
 
-- **management** (type `management`): AWS Organizations and IAM Identity
-  Center, and with them [the owner's access](https://github.com/Jaws-Platform/jaws/blob/v0.87.1/docs/identity.md) (the `jwall-admin`
-  profile);
-- **development** (type `development`): reached as the `jaws-dev` profile.
+- **JWall-Engineering/management**: AWS Organizations and IAM Identity
+  Center, and with them [the owner's access](https://github.com/Jaws-Platform/jaws/blob/v0.92.0/docs/identity.md);
+- **JWall-Engineering/development**: console and CLI access for the owner;
+- **Jaws-Platform/development**, **Jaws-Platform/production**,
+  **Braveheart-Chess/development** and **Braveheart-Chess/production**: each
+  organization's own pair, created on 2026-11-30 and recorded for the owner's
+  access only ([#63](https://github.com/JWall-Engineering/platform/issues/63)).
+  Pi-Mathematical-Reasoning and Prog-Strength have none yet.
+
+The owner's profiles are the ones `jaws identity profiles` prints, named
+`<organization>-<type>` in lowercase with `-admin` or `-readonly`
+(`jwall-engineering-production-readonly`).
 
 Projects choosing their own environments and accounts from the registry is
 planned ([#294](https://github.com/Jaws-Platform/jaws/issues/294)); today every

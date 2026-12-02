@@ -10,7 +10,7 @@ section defined twice, and a `.yml` file instead of skipping it.
 | File | Sections | What it holds |
 | --- | --- | --- |
 | [`projects.yaml`](projects.yaml) | `projects` | Every onboarded project, grouped by its GitHub owner: its type, repository, and what it is approved for |
-| [`aws.yaml`](aws.yaml) | `aws` | The account registry: every account by type, and `primary`, the one jaws builds in |
+| [`aws.yaml`](aws.yaml) | `aws` | The account registry: every account by GitHub organization and type (`<organization>/<type>`), and `primary`, the one jaws builds in |
 | [`terraform.yaml`](terraform.yaml) | `state` | The state bucket and key template |
 | [`tool.yaml`](tool.yaml) | `context`, `ecr`, `brand` | The name root, the Organization tag of jaws's own stacks, the owner and the ManagedBy tag, the platform's own tags, the CLI's image repository |
 | [`sites.yaml`](sites.yaml) | `dns` | The hosted zone sites live in, and its own TXT records |

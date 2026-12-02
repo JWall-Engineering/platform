@@ -12,7 +12,13 @@ import pytest
 import yaml
 from jaws.settings import load_document, load_settings
 
-from tests.conftest import PLATFORM_CONFIG_DIR, owner_values, platform_document, platform_settings
+from tests.conftest import (
+    PLATFORM_CONFIG_DIR,
+    owner_values,
+    platform_document,
+    platform_settings,
+    registry_entries,
+)
 
 #: Which file of config/ holds each section: jaws's, and the hub's own `brand`. Workflows
 #: and scripts read some sections from their file with yq, so a section moves only with
@@ -103,7 +109,7 @@ def test_a_configuration_that_does_not_load_is_reported_without_its_values(
     document = platform_document()
     values = owner_values(document)
     broken = copy.deepcopy(document)
-    accounts, primary = broken["aws"]["accounts"], broken["aws"]["primary"]
+    accounts, primary = registry_entries(broken), broken["aws"]["primary"]
     other = next(name for name in accounts if name != primary)
     # Two accounts with one ID: jaws's error quotes the ID, an owner value.
     accounts[other]["account_id"] = accounts[primary]["account_id"]

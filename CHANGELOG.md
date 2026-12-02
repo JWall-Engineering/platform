@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.0](https://github.com/JWall-Engineering/platform/compare/v0.11.2...v0.12.0) (2026-12-02)
+
+
+### Features
+
+* **config:** group the account registry and register the organizations' accounts ([#84](https://github.com/JWall-Engineering/platform/issues/84)) ([5450838](https://github.com/JWall-Engineering/platform/commit/5450838e6ce5111f396b745d03e8096978c30ac5))
+
 ## [0.11.2](https://github.com/JWall-Engineering/platform/compare/v0.11.1...v0.11.2) (2026-12-02)
 
 

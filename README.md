@@ -149,8 +149,12 @@ builds nothing and no run goes:
 - **Jaws-Platform/development**, **Jaws-Platform/production**,
   **Braveheart-Chess/development** and **Braveheart-Chess/production**: each
   organization's own pair, created on 2026-11-30 and recorded for the owner's
-  access only ([#63](https://github.com/JWall-Engineering/platform/issues/63)).
-  Pi-Mathematical-Reasoning and Prog-Strength have none yet.
+  access only ([#63](https://github.com/JWall-Engineering/platform/issues/63));
+- **Pi-Mathematical-Reasoning/development** and
+  **Pi-Mathematical-Reasoning/production**: Pi's pair, created on 2026-12-01
+  and recorded for the owner's access only
+  ([#93](https://github.com/JWall-Engineering/platform/issues/93)).
+  Prog-Strength has none yet.
 
 The owner's profiles are the ones `jaws identity profiles` prints, named
 `<organization>-<type>` in lowercase with `-admin` or `-readonly`

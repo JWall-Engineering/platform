@@ -57,6 +57,8 @@ aws:
           Jaws-Platform/production: [administrator, read_only]
           Braveheart-Chess/development: [administrator, read_only]
           Braveheart-Chess/production: [administrator, read_only]
+          Pi-Mathematical-Reasoning/development: [administrator, read_only]
+          Pi-Mathematical-Reasoning/production: [administrator, read_only]
   organizations:
     JWall-Engineering:
       management:
@@ -89,3 +91,10 @@ aws:
       production:
         account_id: "635802878754"
         description: Braveheart's production environment
+    Pi-Mathematical-Reasoning:
+      development:
+        account_id: "203488441918"
+        description: Pi's development environment
+      production:
+        account_id: "038332274395"
+        description: Pi's production environment

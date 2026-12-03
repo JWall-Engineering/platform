@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.18.1](https://github.com/JWall-Engineering/platform/compare/v0.18.0...v0.18.1) (2026-12-03)
+
+
+### Bug Fixes
+
+* **deps:** upgrade jaws to v0.97.0 ([#115](https://github.com/JWall-Engineering/platform/issues/115)) ([b2659bc](https://github.com/JWall-Engineering/platform/commit/b2659bc30dab691e2338b8dec280aff8d96c305d))
+
 ## [0.18.0](https://github.com/JWall-Engineering/platform/compare/v0.17.0...v0.18.0) (2026-12-02)
 
 

@@ -39,7 +39,7 @@ jobs:
       contents: read
       id-token: write # the plan role, through OIDC
       pull-requests: write # the sticky plan comment
-    uses: Jaws-Platform/jaws/.github/workflows/mirror-plan.yml@v0.97.0
+    uses: Jaws-Platform/jaws/.github/workflows/mirror-plan.yml@v0.98.0
     with:
       platform-image: jaws-platform
       account-id: "570327089884"

@@ -26,7 +26,7 @@ jobs:
     # this grants.
     permissions:
       contents: read
-    uses: Jaws-Platform/jaws/.github/workflows/platform-upgrade.yml@v0.97.0
+    uses: Jaws-Platform/jaws/.github/workflows/platform-upgrade.yml@v0.98.0
     with:
       # The upgrades App's client ID, which isn't secret.
       app-client-id: Iv23liIAx2jIM3Uq7nMC

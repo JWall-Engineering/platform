@@ -32,7 +32,7 @@ jobs:
     permissions:
       contents: read
       id-token: write # the sync role, through OIDC
-    uses: Jaws-Platform/jaws/.github/workflows/mirror-sync.yml@v0.97.0
+    uses: Jaws-Platform/jaws/.github/workflows/mirror-sync.yml@v0.98.0
     with:
       platform-image: jaws-platform
       account-id: "570327089884"

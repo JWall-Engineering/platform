@@ -1,0 +1,104 @@
+name: Guitar Knowledge Base publisher
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: Tag built by this Guitar release run
+        required: true
+        type: string
+      check-only:
+        description: Preview the verified baseline without calling publish
+        type: boolean
+        default: false
+
+permissions: {}
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: prod
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      CORE_TAG: v0.10.1
+      CORE_SHA256: 565adaf7103db5d36c898b554f6f289452c2e682beba3a3028eea457848e22c8
+      RELEASE_TAG: ${{ inputs.tag }}
+      CHECK_ONLY: ${{ inputs.check-only }}
+      AWS_REGION: us-east-1
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check the release caller and immutable pins
+        id: release
+        env:
+          HUB_COMMIT: ${{ job.workflow_sha }}
+          CALLER_WORKFLOW: ${{ github.workflow_ref }}
+          CALLER_REPO_ID: ${{ github.repository_id }}
+          CALLER_OWNER_ID: ${{ github.repository_owner_id }}
+        run: |
+          [[ $GITHUB_REPOSITORY == jwallace145/guitar-knowledge-base ]]
+          [[ $CALLER_REPO_ID == 1418340665 && $CALLER_OWNER_ID == 35950238 ]]
+          [[ $CALLER_WORKFLOW == jwallace145/guitar-knowledge-base/.github/workflows/release-please.yml@refs/heads/main ]]
+          [[ $GITHUB_REF == refs/heads/main && $HUB_COMMIT =~ ^[a-f0-9]{40}$ ]]
+          [[ $GITHUB_EVENT_NAME == push || $GITHUB_EVENT_NAME == workflow_dispatch ]]
+          git check-ref-format "refs/tags/$RELEASE_TAG"
+          if [[ $CHECK_ONLY == true ]]; then
+            [[ $GITHUB_EVENT_NAME == workflow_dispatch && $RELEASE_TAG == v0.5.2 ]]
+          fi
+          if [[ $RELEASE_TAG == v0.5.2 ]]; then echo 'baseline=true' >> "$GITHUB_OUTPUT"; fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: JWall-Engineering/platform
+          ref: ${{ job.workflow_sha }}
+          path: hub
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.github/scripts/guitar_knowledge_base_publisher.py
+            /config/aws.yaml
+          persist-credentials: false
+      - name: Verify and install the released Core executable
+        env:
+          HUB_COMMIT: ${{ job.workflow_sha }}
+        run: |
+          [[ $(git -C hub rev-parse HEAD) == "$HUB_COMMIT" ]]
+          archive="jaws-core-${CORE_TAG}-linux-amd64.tar.gz"
+          path="$RUNNER_TEMP/$archive"
+          curl --fail --silent --show-error --location --output "$path" \
+            "https://github.com/Jaws-Platform/core/releases/download/$CORE_TAG/$archive"
+          printf '%s  %s\n' "$CORE_SHA256" "$path" | sha256sum --check --strict
+          tar -xzf "$path" -C "$RUNNER_TEMP" jaws-core
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: project
+          path: ${{ runner.temp }}/guitar-project
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site
+          path: ${{ runner.temp }}/guitar-artifact/site
+      - name: Resolve the production role from the pinned hub config
+        run: |
+          account=$(ruby -ryaml -e '
+            registry = YAML.safe_load(File.read(ARGV.fetch(0))).fetch("aws").fetch("organizations")
+            print registry.fetch("JWall-Engineering").fetch("production").fetch("account_id")
+          ' hub/config/aws.yaml 2>/dev/null)
+          [[ $account =~ ^[0-9]{12}$ ]]
+          role="arn:aws:iam::${account}:role/jaws-guitar-knowledge-base-core-publisher"
+          echo "::add-mask::$role"
+          echo "PUBLISHER_ROLE_ARN=$role" >> "$GITHUB_ENV"
+      - name: Assume the Guitar publisher role
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ env.PUBLISHER_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          role-session-name: guitar-${{ github.run_id }}-${{ github.run_attempt }}
+          mask-aws-account-id: true
+          inline-session-policy: >-
+            ${{ steps.release.outputs.baseline == 'true' && '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":["ssm:GetParameter","kms:Decrypt","s3:GetObject","s3:ListBucket","s3:GetBucketVersioning","s3:GetBucketOwnershipControls","s3:GetBucketObjectLockConfiguration","cloudfront:GetDistribution"],"Resource":"*"}]}' || '' }}
+      - name: Verify the review and publish the release
+        run: python3 -I hub/.github/scripts/guitar_knowledge_base_publisher.py

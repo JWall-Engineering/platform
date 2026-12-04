@@ -1,0 +1,106 @@
+name: Survival Guide publisher
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: Release built by this Guide run
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: prod
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      CORE_COMMIT: '0f98eac5c0c791d1792acc7bd1154c233cd19fb8' # Core v0.4.0
+      RELEASE_TAG: ${{ inputs.tag }}
+      AWS_REGION: us-east-1
+    steps:
+      - name: Check release caller and immutable pins
+        id: release
+        env:
+          HUB_COMMIT: ${{ job.workflow_sha }}
+          CALLER_WORKFLOW: ${{ github.workflow_ref }}
+          CALLER_REPO_ID: ${{ github.repository_id }}
+          CALLER_OWNER_ID: ${{ github.repository_owner_id }}
+        run: |
+          [[ $GITHUB_REPOSITORY == jwallace145/cs-survival-guide ]]
+          [[ $CALLER_REPO_ID == 1402607832 && $CALLER_OWNER_ID == 35950238 ]]
+          [[ $CALLER_WORKFLOW == jwallace145/cs-survival-guide/.github/workflows/release-please.yml@refs/heads/main ]]
+          [[ $GITHUB_EVENT_NAME == push || $GITHUB_EVENT_NAME == workflow_dispatch ]]
+          [[ $GITHUB_REF == refs/heads/main ]]
+          git check-ref-format "refs/tags/$RELEASE_TAG"
+          if [[ $RELEASE_TAG == v0.15.4 ]]; then echo "baseline=true" >> "$GITHUB_OUTPUT"; fi
+          [[ $CORE_COMMIT =~ ^[a-f0-9]{40}$ && $HUB_COMMIT =~ ^[a-f0-9]{40}$ ]]
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: JWall-Engineering/platform
+          ref: ${{ job.workflow_sha }}
+          path: hub
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.github/scripts/
+            /config/aws.yaml
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Jaws-Platform/core
+          ref: ${{ env.CORE_COMMIT }}
+          path: core
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.27.4'
+          cache: false
+      - name: Build the pinned publisher
+        working-directory: core
+        env:
+          HUB_COMMIT: ${{ job.workflow_sha }}
+          GOTOOLCHAIN: local
+          GOFLAGS: -mod=readonly
+        run: |
+          [[ $(git rev-parse HEAD) == "$CORE_COMMIT" ]]
+          [[ $(git -C ../hub rev-parse HEAD) == "$HUB_COMMIT" ]]
+          [[ $(go list -m -f '{{.Version}}' github.com/Jaws-Platform/contract) == v0.4.0 ]]
+          go mod download
+          go mod verify
+          go build -o "$RUNNER_TEMP/jaws-core" ./cmd/jaws-core
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: project
+          path: ${{ runner.temp }}/guide-project
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site
+          path: ${{ runner.temp }}/guide-artifact/site
+      - name: Resolve the production role from the pinned hub configuration
+        run: |
+          account=$(ruby -ryaml -e '
+            registry = YAML.safe_load(File.read(ARGV.fetch(0))).fetch("aws").fetch("organizations")
+            print registry.fetch("JWall-Engineering").fetch("production").fetch("account_id")
+          ' hub/config/aws.yaml 2>/dev/null)
+          [[ $account =~ ^[0-9]{12}$ ]]
+          role="arn:aws:iam::${account}:role/jaws-${GITHUB_REPOSITORY#*/}-core-publisher"
+          echo "::add-mask::$role"
+          echo "PUBLISHER_ROLE_ARN=$role" >> "$GITHUB_ENV"
+      - name: Assume the Guide publisher role
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ env.PUBLISHER_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          role-session-name: guide-${{ github.run_id }}-${{ github.run_attempt }}
+          mask-aws-account-id: true
+          # Further narrow the first, byte-identical handoff to reads.
+          inline-session-policy: >-
+            ${{ steps.release.outputs.baseline == 'true' && '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":["ssm:GetParameter","kms:Decrypt","s3:GetObject","s3:ListBucket","s3:GetBucketVersioning","s3:GetBucketOwnershipControls","s3:GetBucketObjectLockConfiguration","cloudfront:GetDistribution"],"Resource":"*"}]}' || '' }}
+      - name: Verify and publish the reviewed release
+        run: python3 -I hub/.github/scripts/survival_guide_publisher.py

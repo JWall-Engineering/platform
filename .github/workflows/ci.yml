@@ -166,7 +166,7 @@ jobs:
       contents: read
       id-token: write # the plan roles, through OIDC
       pull-requests: write # the plan comments
-    uses: Jaws-Platform/jaws/.github/workflows/platform-ci.yml@v0.98.0
+    uses: Jaws-Platform/jaws/.github/workflows/platform-ci.yml@v0.99.0
     with:
       # The comments App, which posts the plan comments. Its client ID isn't secret.
       app-client-id: Iv23lipt0V4F8n622CVS

@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.19.0](https://github.com/JWall-Engineering/platform/compare/v0.18.2...v0.19.0) (2026-12-04)
+
+
+### Features
+
+* **config:** switch the survival guide production writer to core ([#124](https://github.com/JWall-Engineering/platform/issues/124)) ([7ab44f6](https://github.com/JWall-Engineering/platform/commit/7ab44f609f17b829284dc91d6c125c69bc348b57))
+* **workflows:** publish the survival guide with reviewed core plans ([#121](https://github.com/JWall-Engineering/platform/issues/121)) ([8de647f](https://github.com/JWall-Engineering/platform/commit/8de647f39b6eaa3829d152ee70f0ef9ba6226caa))
+
+
+### Bug Fixes
+
+* **deps:** upgrade jaws to v0.99.0 ([#123](https://github.com/JWall-Engineering/platform/issues/123)) ([d83421c](https://github.com/JWall-Engineering/platform/commit/d83421c8fb02fb0a7d23144ada8d1cf115c57fa6))
+
 ## [0.18.2](https://github.com/JWall-Engineering/platform/compare/v0.18.1...v0.18.2) (2026-12-03)
 
 

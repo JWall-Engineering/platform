@@ -71,7 +71,8 @@ jobs:
           curl --fail --silent --show-error --location --output "$path" \
             "https://github.com/Jaws-Platform/core/releases/download/$CORE_TAG/$archive"
           printf '%s  %s\n' "$CORE_SHA256" "$path" | sha256sum --check --strict
-          tar -xzf "$path" -C "$RUNNER_TEMP" jaws-core
+          tar -xzf "$path" -C "$RUNNER_TEMP" jaws jaws-core
+          test -x "$RUNNER_TEMP/jaws-core"
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:

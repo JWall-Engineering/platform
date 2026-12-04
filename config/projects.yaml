@@ -43,6 +43,7 @@ projects:
       cs-survival-guide:
         description: A field guide to computer science fundamentals
         type: site
+        production_publisher: core
         repository: cs-survival-guide
         repository_id: "1402607832"
         domain: survival-guide.jwall.engineering

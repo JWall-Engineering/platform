@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.19.1](https://github.com/JWall-Engineering/platform/compare/v0.19.0...v0.19.1) (2026-12-05)
+
+
+### Bug Fixes
+
+* **config:** select core as the guitar production publisher ([90fd6ca](https://github.com/JWall-Engineering/platform/commit/90fd6ca5a446baa143b9fe0ef52c531fb0bd011e))
+* **workflows:** extract the guitar publisher executable ([3d29629](https://github.com/JWall-Engineering/platform/commit/3d29629e4051f241b4de0b19037d825a9a6fbeee))
+
 ## [0.19.0](https://github.com/JWall-Engineering/platform/compare/v0.18.2...v0.19.0) (2026-12-04)
 
 

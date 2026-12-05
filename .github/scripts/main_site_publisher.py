@@ -1,5 +1,6 @@
 """Publish the main site's same-run build using the platform's private, pinned release inputs."""
 
+import base64
 import hashlib
 import html
 import json
@@ -8,14 +9,15 @@ import re
 import subprocess
 import sys
 import tempfile
+import zlib
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.parse import quote
 from urllib.request import Request, urlopen
 
 ROOT = "/jwall/core/main-site"
-BUNDLE = f"{ROOT}/publisher:1"
-BUNDLE_SHA256 = "ed869446cec6e9bca0a53ccddeeea96d970825036798994252545c60dc060138"
+BUNDLE = f"{ROOT}/publisher:2"
+BUNDLE_SHA256 = "f855770fc0d55cb773ec4aeefc6c0f1ed302d299636471cd3cdd904b8799dd1e"
 BASELINE_TAG = "v1.32.1"
 SITE_URL = "https://jwall.engineering/"
 REPO_URL = "https://github.com/JWall-Engineering/site"
@@ -33,6 +35,26 @@ def parameter(name):
         "aws", "ssm", "get-parameter", "--name", name, "--with-decryption", "--output", "json"
     )
     return json.loads(response)["Parameter"]["Value"].encode()
+
+
+def write_owner_configuration(work, encoded):
+    """Materialize only the reviewed Contract entry point and its registry files."""
+    files = json.loads(zlib.decompress(base64.b64decode(encoded, validate=True)))
+    paths = {
+        "platform.hcl",
+        "registries/accounts.hcl",
+        "registries/identities.hcl",
+        "registries/onboarding.hcl",
+        "registries/organizations.hcl",
+        "registries/pipelines.hcl",
+        "registries/resource_types.hcl",
+        "registries/sites.hcl",
+    }
+    if files.keys() != paths:
+        raise ValueError("unexpected owner files")
+    (work / "registries").mkdir()
+    for name, contents in files.items():
+        (work / name).write_text(contents, encoding="utf-8")
 
 
 def approved_plan(tag, plan_path, baseline_digest):
@@ -120,7 +142,7 @@ def main():
             config = json.loads(bundle)
             platform = work / "platform.hcl"
             binding = work / "binding.json"
-            platform.write_text(config["platform_hcl"])
+            write_owner_configuration(work, config["platform_files_zlib"])
             binding.write_text(json.dumps(config["binding"]))
             if config["binding"]["url"] != SITE_URL:
                 raise ValueError("unexpected site URL")

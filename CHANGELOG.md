@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.19.2](https://github.com/JWall-Engineering/platform/compare/v0.19.1...v0.19.2) (2026-12-05)
+
+
+### Bug Fixes
+
+* **config:** select core as the main site production publisher ([#131](https://github.com/JWall-Engineering/platform/issues/131)) ([563bbc7](https://github.com/JWall-Engineering/platform/commit/563bbc778928ab99081da45c0a2477d0815692b0))
+
 ## [0.19.1](https://github.com/JWall-Engineering/platform/compare/v0.19.0...v0.19.1) (2026-12-05)
 
 

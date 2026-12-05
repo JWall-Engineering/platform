@@ -192,5 +192,6 @@ projects:
         repository: internal
         repository_id: "1480603933"
         domain: internal.jwall.engineering
+        production_publisher: core
         sign_in:
           users: [jwallace145]

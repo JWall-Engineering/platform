@@ -1,6 +1,5 @@
 """Publish the main site's same-run build using the platform's private, pinned release inputs."""
 
-import base64
 import hashlib
 import html
 import json
@@ -9,18 +8,20 @@ import re
 import subprocess
 import sys
 import tempfile
-import zlib
 from pathlib import Path
+from runpy import run_path
 from urllib.error import HTTPError
 from urllib.parse import quote
 from urllib.request import Request, urlopen
 
 ROOT = "/jwall/core/main-site"
-BUNDLE = f"{ROOT}/publisher:3"
-BUNDLE_SHA256 = "f7d0f228c08afb765b1c5a81ea35ed50a7ee0d78516cfe1b895df5c12d9e862d"
-BASELINE_TAG = "v1.32.1"
+BUNDLE = f"{ROOT}/publisher:4"
+BUNDLE_SHA256 = "554c5b78d2dea231bdd74735b66b2308df648a601c6a7243cb368da326e7b825"
+BASELINE_TAG = "v1.32.2"
 SITE_URL = "https://jwall.engineering/"
 REPO_URL = "https://github.com/JWall-Engineering/site"
+
+write_owner_configuration = run_path(str(Path(__file__).with_name("site_publisher_inputs.py")))["write_owner_configuration"]
 
 
 def command(*args):
@@ -37,26 +38,6 @@ def parameter(name):
     return json.loads(response)["Parameter"]["Value"].encode()
 
 
-def write_owner_configuration(work, encoded):
-    """Materialize only the reviewed Contract entry point and its registry files."""
-    files = json.loads(zlib.decompress(base64.b64decode(encoded, validate=True)))
-    paths = {
-        "platform.hcl",
-        "registries/accounts.hcl",
-        "registries/identities.hcl",
-        "registries/onboarding.hcl",
-        "registries/organizations.hcl",
-        "registries/pipelines.hcl",
-        "registries/resource_types.hcl",
-        "registries/sites.hcl",
-    }
-    if files.keys() != paths:
-        raise ValueError("unexpected owner files")
-    (work / "registries").mkdir()
-    for name, contents in files.items():
-        (work / name).write_text(contents, encoding="utf-8")
-
-
 def approved_plan(tag, plan_path, baseline_digest):
     raw = plan_path.read_bytes()
     plan = json.loads(raw)
@@ -71,7 +52,8 @@ def approved_plan(tag, plan_path, baseline_digest):
             hashlib.sha256(digests).hexdigest() != baseline_digest
             or live != build
             or before["other"]
-            or set(plan["request"]["binding"]["owned_files"]) != set(build)
+            or plan["request"]["binding"].get("owned_paths") != ["**"]
+            or plan["ownership"]["files"] != build
         ):
             raise ValueError("baseline differs")
         return plan

@@ -23,8 +23,8 @@ jobs:
       contents: read
       id-token: write
     env:
-      CORE_TAG: v0.11.0
-      CORE_SHA256: 3d6ec4fac79278ddbd0804d3731aa7027a633d31377b08827c440af58c3615b4
+      CORE_TAG: v0.13.0
+      CORE_SHA256: cbbeca8bdf7ae0a6fa9c4118cd58dd2c461d35df4d9efb285e54bc281293e2be
       RELEASE_TAG: ${{ inputs.tag }}
       CHECK_ONLY: ${{ inputs.check-only }}
       AWS_REGION: us-east-1
@@ -47,9 +47,9 @@ jobs:
           [[ $GITHUB_EVENT_NAME == push || $GITHUB_EVENT_NAME == workflow_dispatch ]]
           git check-ref-format "refs/tags/$RELEASE_TAG"
           if [[ $CHECK_ONLY == true ]]; then
-            [[ $GITHUB_EVENT_NAME == workflow_dispatch && $RELEASE_TAG == v1.32.1 ]]
+            [[ $GITHUB_EVENT_NAME == workflow_dispatch && $RELEASE_TAG == v1.32.2 ]]
           fi
-          if [[ $RELEASE_TAG == v1.32.1 ]]; then echo 'baseline=true' >> "$GITHUB_OUTPUT"; fi
+          if [[ $RELEASE_TAG == v1.32.2 ]]; then echo 'baseline=true' >> "$GITHUB_OUTPUT"; fi
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -59,6 +59,7 @@ jobs:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /.github/scripts/main_site_publisher.py
+            /.github/scripts/site_publisher_inputs.py
             /config/aws.yaml
           persist-credentials: false
       - name: Verify and install the released Core executable
@@ -92,6 +93,16 @@ jobs:
           role="arn:aws:iam::${account}:role/jaws-main-site-core-publisher"
           echo "::add-mask::$role"
           echo "PUBLISHER_ROLE_ARN=$role" >> "$GITHUB_ENV"
+          state_arn="arn:aws:s3:::jaws-site-ownership-$account/main-site/publisher.json"
+          # Baseline origin access is read-only. Only the private record can be written.
+          policy=$(jq -cn --arg state "$state_arn" --arg check "${CHECK_ONLY:-false}" '
+            {Version:"2012-10-17",Statement:[{Effect:"Allow",Action:[
+              "ssm:GetParameter","kms:Decrypt","s3:GetObject","s3:ListBucket","s3:GetBucketVersioning",
+              "s3:GetBucketOwnershipControls","s3:GetBucketObjectLockConfiguration","cloudfront:GetDistribution"
+              ],Resource:"*"}] + (if $check=="true" then [] else
+              [{Effect:"Allow",Action:"s3:PutObject",Resource:$state}] end)}')
+          echo "::add-mask::$policy"
+          echo "BASELINE_SESSION_POLICY=$policy" >> "$GITHUB_ENV"
       - name: Assume the main site publisher role
         uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         with:
@@ -99,7 +110,6 @@ jobs:
           aws-region: ${{ env.AWS_REGION }}
           role-session-name: main-site-${{ github.run_id }}-${{ github.run_attempt }}
           mask-aws-account-id: true
-          inline-session-policy: >-
-            ${{ steps.release.outputs.baseline == 'true' && '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":["ssm:GetParameter","kms:Decrypt","s3:GetObject","s3:ListBucket","s3:GetBucketVersioning","s3:GetBucketOwnershipControls","s3:GetBucketObjectLockConfiguration","cloudfront:GetDistribution"],"Resource":"*"}]}' || '' }}
+          inline-session-policy: ${{ steps.release.outputs.baseline == 'true' && env.BASELINE_SESSION_POLICY || '' }}
       - name: Verify the review and publish the release
         run: python3 -I hub/.github/scripts/main_site_publisher.py

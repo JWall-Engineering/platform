@@ -9,16 +9,19 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from runpy import run_path
 from urllib.error import HTTPError
 from urllib.parse import quote
 from urllib.request import Request, urlopen
 
 ROOT = "/jwall/core/guitar-knowledge-base"
-BUNDLE = f"{ROOT}/publisher:1"
-BUNDLE_SHA256 = "cabff34099b48f5f9f540a032344a72aa95b7a77f863fa22047f87a96306f398"
+BUNDLE = f"{ROOT}/publisher:2"
+BUNDLE_SHA256 = "ad1b033cf9cbc4cb71a5797581259820e88cd74c471a5c2b0d70d7062eea783f"
 BASELINE_TAG = "v0.5.2"
 SITE_URL = "https://guitar.jwall.engineering/"
 REPO_URL = "https://github.com/jwallace145/guitar-knowledge-base"
+
+write_owner_configuration = run_path(str(Path(__file__).with_name("site_publisher_inputs.py")))["write_owner_configuration"]
 
 
 def command(*args):
@@ -49,7 +52,8 @@ def approved_plan(tag, plan_path, baseline_digest):
             hashlib.sha256(digests).hexdigest() != baseline_digest
             or live != build
             or before["other"]
-            or set(plan["request"]["binding"]["owned_files"]) != set(build)
+            or plan["request"]["binding"].get("owned_paths") != ["**"]
+            or plan["ownership"]["files"] != build
         ):
             raise ValueError("baseline differs")
         return plan
@@ -123,7 +127,7 @@ def main():
             config = json.loads(bundle)
             platform = work / "platform.hcl"
             binding = work / "binding.json"
-            platform.write_text(config["platform_hcl"])
+            write_owner_configuration(work, config["platform_files_zlib"])
             binding.write_text(json.dumps(config["binding"]))
             if config["binding"]["url"] != SITE_URL:
                 raise ValueError("unexpected site URL")

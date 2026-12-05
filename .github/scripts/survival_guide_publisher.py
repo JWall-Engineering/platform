@@ -9,15 +9,18 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from runpy import run_path
 from urllib.parse import quote
 from urllib.request import Request, urlopen
 
 ROOT = "/jwall/core/cs-survival-guide"
-BUNDLE = f"{ROOT}/publisher:1"
-BUNDLE_SHA256 = "b653f7f4a54dc8d1f38815b8503005a2313533b2159729561397bfb4cc3a713f"
+BUNDLE = f"{ROOT}/publisher:2"
+BUNDLE_SHA256 = "78bba992081e925e7ddf808ffa59850af9f503269ff08c07d5c54ef99c680ab8"
 BASELINE_TAG = "v0.15.4"
 SITE_URL = "https://survival-guide.jwall.engineering/"
 REPO_URL = "https://github.com/jwallace145/cs-survival-guide"
+
+write_owner_configuration = run_path(str(Path(__file__).with_name("site_publisher_inputs.py")))["write_owner_configuration"]
 
 
 def command(*args):
@@ -48,7 +51,8 @@ def approved_plan(tag, plan_path, baseline_digest):
             hashlib.sha256(digests).hexdigest() != baseline_digest
             or live != build
             or before["other"]
-            or set(plan["request"]["binding"]["owned_files"]) != set(build)
+            or plan["request"]["binding"].get("owned_paths") != ["**"]
+            or plan["ownership"]["files"] != build
         ):
             raise ValueError("baseline differs")
         return plan
@@ -112,7 +116,7 @@ def main():
             config = json.loads(bundle)
             platform = work / "platform.hcl"
             binding = work / "binding.json"
-            platform.write_text(config["platform_hcl"])
+            write_owner_configuration(work, config["platform_files_zlib"])
             binding.write_text(json.dumps(config["binding"]))
             if config["binding"]["url"] != SITE_URL:
                 raise ValueError("unexpected site URL")
@@ -170,7 +174,7 @@ def main():
             with Path(os.environ["GITHUB_STEP_SUMMARY"]).open("a") as summary:
                 summary.write(
                     f"## Survival Guide publication\n\nRelease <code>{html.escape(tag)}</code>\n\n"
-                    f"Core `{os.environ['CORE_COMMIT']}` verified {len(plan['build'])} build files "
+                    f"Core `{os.environ['CORE_TAG']}` verified {len(plan['build'])} build files "
                     f"and {len(plan['before']['other'] or [])} retained keys at the origin. "
                     f"Files changed: {changed}. Public pages verified: {pages}.\n\n"
                     f"Plan SHA-256 `{digest}`.\n"

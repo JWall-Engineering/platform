@@ -38,7 +38,7 @@ locals {
 
 module "context" {
   source  = "Jaws-Platform/jaws-foundation/aws//modules/context"
-  version = "0.2.0"
+  version = "0.6.0"
 
   project      = "monitoring"
   environment  = "prod"

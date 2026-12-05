@@ -16,8 +16,8 @@ from urllib.parse import quote
 from urllib.request import Request, urlopen
 
 ROOT = "/jwall/core/main-site"
-BUNDLE = f"{ROOT}/publisher:2"
-BUNDLE_SHA256 = "f855770fc0d55cb773ec4aeefc6c0f1ed302d299636471cd3cdd904b8799dd1e"
+BUNDLE = f"{ROOT}/publisher:3"
+BUNDLE_SHA256 = "f7d0f228c08afb765b1c5a81ea35ed50a7ee0d78516cfe1b895df5c12d9e862d"
 BASELINE_TAG = "v1.32.1"
 SITE_URL = "https://jwall.engineering/"
 REPO_URL = "https://github.com/JWall-Engineering/site"

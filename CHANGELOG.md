@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.20.0](https://github.com/JWall-Engineering/platform/compare/v0.19.2...v0.20.0) (2026-12-05)
+
+
+### Features
+
+* **config:** switch the internal site writer to core ([#144](https://github.com/JWall-Engineering/platform/issues/144)) ([180d8ea](https://github.com/JWall-Engineering/platform/commit/180d8ea4d5340186fe5efd7a9daa1e8783e1115b))
+
 ## [0.19.2](https://github.com/JWall-Engineering/platform/compare/v0.19.1...v0.19.2) (2026-12-05)
 
 

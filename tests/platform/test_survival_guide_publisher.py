@@ -3,6 +3,8 @@
 import hashlib
 import importlib.util
 import json
+import subprocess
+import sys
 
 import pytest
 
@@ -13,6 +15,23 @@ SPEC = importlib.util.spec_from_file_location(
 )
 publisher = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(publisher)
+
+
+@pytest.mark.parametrize("check_only", ["true", "false"])
+def test_baseline_session_limits_writes_to_the_private_record(check_only):
+    script = REPO_ROOT / ".github/scripts/site_publisher_inputs.py"
+    record = "arn:aws:s3:::example-private-state/survival-guide/publisher.json"
+    policy = json.loads(subprocess.check_output([sys.executable, "-I", script, record, check_only]))
+    reads, *writes = policy["Statement"]
+    assert "s3:GetObject" in reads["Action"]
+    assert "s3:GetBucketVersioning" in reads["Action"]
+    assert set(reads["Action"]).isdisjoint(
+        {"s3:*", "s3:PutObject", "s3:DeleteObject", "cloudfront:CreateInvalidation"}
+    )
+    if check_only == "true":
+        assert writes == []
+    else:
+        assert writes == [{"Effect": "Allow", "Action": "s3:PutObject", "Resource": record}]
 
 
 @pytest.fixture

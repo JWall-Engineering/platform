@@ -85,12 +85,7 @@ jobs:
           echo "PUBLISHER_ROLE_ARN=$role" >> "$GITHUB_ENV"
           state_arn="arn:aws:s3:::jaws-site-ownership-$account/survival-guide/publisher.json"
           # Baseline origin access is read-only. Only the private record can be written.
-          policy=$(jq -cn --arg state "$state_arn" --arg check "${CHECK_ONLY:-false}" '
-            {Version:"2012-10-17",Statement:[{Effect:"Allow",Action:[
-              "ssm:GetParameter","kms:Decrypt","s3:GetObject","s3:ListBucket","s3:GetBucketVersioning",
-              "s3:GetBucketOwnershipControls","s3:GetBucketObjectLockConfiguration","cloudfront:GetDistribution"
-              ],Resource:"*"}] + (if $check=="true" then [] else
-              [{Effect:"Allow",Action:"s3:PutObject",Resource:$state}] end)}')
+          policy=$(python3 -I hub/.github/scripts/site_publisher_inputs.py "$state_arn" "${CHECK_ONLY:-false}")
           echo "::add-mask::$policy"
           echo "BASELINE_SESSION_POLICY=$policy" >> "$GITHUB_ENV"
       - name: Assume the Guide publisher role

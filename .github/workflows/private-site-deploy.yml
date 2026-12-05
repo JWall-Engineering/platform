@@ -39,7 +39,7 @@ jobs:
     permissions:
       contents: read
       id-token: write # the sync role, through OIDC
-    uses: Jaws-Platform/jaws/.github/workflows/private-site-deploy.yml@v0.99.0
+    uses: Jaws-Platform/jaws/.github/workflows/private-site-deploy.yml@v0.100.0
     with:
       platform-image: jaws-platform
       account-id: "570327089884"

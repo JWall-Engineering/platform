@@ -53,7 +53,9 @@ def install_core(work, tag, digest):
             raise ValueError("Core archive digest differs")
     cli = work / "jaws-core"
     with tarfile.open(archive, "r:gz") as bundle:
-        member = bundle.getmember("jaws-core")
+        # The release contains the executable jaws and a jaws-core symlink.
+        # Core selects its standalone command set by the installed filename.
+        member = bundle.getmember("jaws")
         if not member.isfile():
             raise ValueError("missing regular Core executable")
         with bundle.extractfile(member) as source, cli.open("xb") as target:

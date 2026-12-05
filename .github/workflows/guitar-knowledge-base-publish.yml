@@ -23,8 +23,8 @@ jobs:
       contents: read
       id-token: write
     env:
-      CORE_TAG: v0.10.1
-      CORE_SHA256: 565adaf7103db5d36c898b554f6f289452c2e682beba3a3028eea457848e22c8
+      CORE_TAG: v0.13.0
+      CORE_SHA256: cbbeca8bdf7ae0a6fa9c4118cd58dd2c461d35df4d9efb285e54bc281293e2be
       RELEASE_TAG: ${{ inputs.tag }}
       CHECK_ONLY: ${{ inputs.check-only }}
       AWS_REGION: us-east-1
@@ -59,6 +59,7 @@ jobs:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /.github/scripts/guitar_knowledge_base_publisher.py
+            /.github/scripts/site_publisher_inputs.py
             /config/aws.yaml
           persist-credentials: false
       - name: Verify and install the released Core executable
@@ -92,6 +93,16 @@ jobs:
           role="arn:aws:iam::${account}:role/jaws-guitar-knowledge-base-core-publisher"
           echo "::add-mask::$role"
           echo "PUBLISHER_ROLE_ARN=$role" >> "$GITHUB_ENV"
+          state_arn="arn:aws:s3:::jaws-site-ownership-$account/guitar-knowledge-base/publisher.json"
+          # Baseline origin access is read-only. Only the private record can be written.
+          policy=$(jq -cn --arg state "$state_arn" --arg check "${CHECK_ONLY:-false}" '
+            {Version:"2012-10-17",Statement:[{Effect:"Allow",Action:[
+              "ssm:GetParameter","kms:Decrypt","s3:GetObject","s3:ListBucket","s3:GetBucketVersioning",
+              "s3:GetBucketOwnershipControls","s3:GetBucketObjectLockConfiguration","cloudfront:GetDistribution"
+              ],Resource:"*"}] + (if $check=="true" then [] else
+              [{Effect:"Allow",Action:"s3:PutObject",Resource:$state}] end)}')
+          echo "::add-mask::$policy"
+          echo "BASELINE_SESSION_POLICY=$policy" >> "$GITHUB_ENV"
       - name: Assume the Guitar publisher role
         uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         with:
@@ -99,7 +110,6 @@ jobs:
           aws-region: ${{ env.AWS_REGION }}
           role-session-name: guitar-${{ github.run_id }}-${{ github.run_attempt }}
           mask-aws-account-id: true
-          inline-session-policy: >-
-            ${{ steps.release.outputs.baseline == 'true' && '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":["ssm:GetParameter","kms:Decrypt","s3:GetObject","s3:ListBucket","s3:GetBucketVersioning","s3:GetBucketOwnershipControls","s3:GetBucketObjectLockConfiguration","cloudfront:GetDistribution"],"Resource":"*"}]}' || '' }}
+          inline-session-policy: ${{ steps.release.outputs.baseline == 'true' && env.BASELINE_SESSION_POLICY || '' }}
       - name: Verify the review and publish the release
         run: python3 -I hub/.github/scripts/guitar_knowledge_base_publisher.py

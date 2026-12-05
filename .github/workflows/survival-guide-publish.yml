@@ -19,7 +19,8 @@ jobs:
       contents: read
       id-token: write
     env:
-      CORE_COMMIT: '0f98eac5c0c791d1792acc7bd1154c233cd19fb8' # Core v0.4.0
+      CORE_TAG: v0.13.0
+      CORE_SHA256: cbbeca8bdf7ae0a6fa9c4118cd58dd2c461d35df4d9efb285e54bc281293e2be
       RELEASE_TAG: ${{ inputs.tag }}
       AWS_REGION: us-east-1
     steps:
@@ -38,7 +39,7 @@ jobs:
           [[ $GITHUB_REF == refs/heads/main ]]
           git check-ref-format "refs/tags/$RELEASE_TAG"
           if [[ $RELEASE_TAG == v0.15.4 ]]; then echo "baseline=true" >> "$GITHUB_OUTPUT"; fi
-          [[ $CORE_COMMIT =~ ^[a-f0-9]{40}$ && $HUB_COMMIT =~ ^[a-f0-9]{40}$ ]]
+          [[ $CORE_SHA256 =~ ^[a-f0-9]{64}$ && $HUB_COMMIT =~ ^[a-f0-9]{40}$ ]]
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -47,32 +48,22 @@ jobs:
           path: hub
           sparse-checkout-cone-mode: false
           sparse-checkout: |
-            /.github/scripts/
+            /.github/scripts/survival_guide_publisher.py
+            /.github/scripts/site_publisher_inputs.py
             /config/aws.yaml
           persist-credentials: false
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: Jaws-Platform/core
-          ref: ${{ env.CORE_COMMIT }}
-          path: core
-          persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version: '1.27.4'
-          cache: false
-      - name: Build the pinned publisher
-        working-directory: core
+      - name: Verify and install the released Core executable
         env:
           HUB_COMMIT: ${{ job.workflow_sha }}
-          GOTOOLCHAIN: local
-          GOFLAGS: -mod=readonly
         run: |
-          [[ $(git rev-parse HEAD) == "$CORE_COMMIT" ]]
-          [[ $(git -C ../hub rev-parse HEAD) == "$HUB_COMMIT" ]]
-          [[ $(go list -m -f '{{.Version}}' github.com/Jaws-Platform/contract) == v0.4.0 ]]
-          go mod download
-          go mod verify
-          go build -o "$RUNNER_TEMP/jaws-core" ./cmd/jaws-core
+          [[ $(git -C hub rev-parse HEAD) == "$HUB_COMMIT" ]]
+          archive="jaws-core-${CORE_TAG}-linux-amd64.tar.gz"
+          path="$RUNNER_TEMP/$archive"
+          curl --fail --silent --show-error --location --output "$path" \
+            "https://github.com/Jaws-Platform/core/releases/download/$CORE_TAG/$archive"
+          printf '%s  %s\n' "$CORE_SHA256" "$path" | sha256sum --check --strict
+          tar -xzf "$path" -C "$RUNNER_TEMP" jaws jaws-core
+          test -x "$RUNNER_TEMP/jaws-core"
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -92,6 +83,16 @@ jobs:
           role="arn:aws:iam::${account}:role/jaws-${GITHUB_REPOSITORY#*/}-core-publisher"
           echo "::add-mask::$role"
           echo "PUBLISHER_ROLE_ARN=$role" >> "$GITHUB_ENV"
+          state_arn="arn:aws:s3:::jaws-site-ownership-$account/survival-guide/publisher.json"
+          # Baseline origin access is read-only. Only the private record can be written.
+          policy=$(jq -cn --arg state "$state_arn" --arg check "${CHECK_ONLY:-false}" '
+            {Version:"2012-10-17",Statement:[{Effect:"Allow",Action:[
+              "ssm:GetParameter","kms:Decrypt","s3:GetObject","s3:ListBucket","s3:GetBucketVersioning",
+              "s3:GetBucketOwnershipControls","s3:GetBucketObjectLockConfiguration","cloudfront:GetDistribution"
+              ],Resource:"*"}] + (if $check=="true" then [] else
+              [{Effect:"Allow",Action:"s3:PutObject",Resource:$state}] end)}')
+          echo "::add-mask::$policy"
+          echo "BASELINE_SESSION_POLICY=$policy" >> "$GITHUB_ENV"
       - name: Assume the Guide publisher role
         uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         with:
@@ -99,8 +100,6 @@ jobs:
           aws-region: ${{ env.AWS_REGION }}
           role-session-name: guide-${{ github.run_id }}-${{ github.run_attempt }}
           mask-aws-account-id: true
-          # Further narrow the first, byte-identical handoff to reads.
-          inline-session-policy: >-
-            ${{ steps.release.outputs.baseline == 'true' && '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":["ssm:GetParameter","kms:Decrypt","s3:GetObject","s3:ListBucket","s3:GetBucketVersioning","s3:GetBucketOwnershipControls","s3:GetBucketObjectLockConfiguration","cloudfront:GetDistribution"],"Resource":"*"}]}' || '' }}
+          inline-session-policy: ${{ steps.release.outputs.baseline == 'true' && env.BASELINE_SESSION_POLICY || '' }}
       - name: Verify and publish the reviewed release
         run: python3 -I hub/.github/scripts/survival_guide_publisher.py

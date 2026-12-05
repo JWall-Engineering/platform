@@ -22,7 +22,8 @@ def preview(tmp_path):
         json.dumps(
             {
                 "id": "f" * 32,
-                "request": {"binding": {"owned_files": ["index.html"]}},
+                "request": {"binding": {"owned_paths": ["**"]}},
+                "ownership": {"files": {"index.html": "a" * 64}},
                 "destination": {"site": "example"},
                 "build": {"index.html": "a" * 64},
                 "before": {
@@ -40,12 +41,14 @@ def preview(tmp_path):
 def test_baseline_requires_all_owned_bytes_and_no_retained_keys(preview):
     digest = hashlib.sha256(publisher.command("jq", "-cS", ".build", preview)).hexdigest()
     plan = publisher.approved_plan(publisher.BASELINE_TAG, preview, digest)
-    for change in ("retained", "missing", "bytes", "different build"):
+    for change in ("retained", "missing", "bytes", "different build", "scope"):
         altered = json.loads(json.dumps(plan))
         if change == "retained":
             altered["before"]["other"].append("retained.html")
         elif change == "missing":
-            altered["request"]["binding"]["owned_files"].append("reference/index.html")
+            altered["ownership"]["files"].clear()
+        elif change == "scope":
+            altered["request"]["binding"]["owned_paths"] = ["index.html"]
         elif change == "bytes":
             altered["before"]["owned"]["index.html"]["sha256"] = "b" * 64
         else:
@@ -89,10 +92,15 @@ def test_origin_receipt_with_an_empty_retained_inventory(tmp_path, preview, monk
     raw = json.dumps(plan).encode()
     baseline = hashlib.sha256(publisher.command("jq", "-cS", ".build", preview)).hexdigest()
     bundle = json.dumps(
-        {"platform_hcl": "", "binding": {"url": publisher.SITE_URL}, "build_sha256": baseline}
+        {
+            "platform_files_zlib": "",
+            "binding": {"url": publisher.SITE_URL},
+            "build_sha256": baseline,
+        }
     ).encode()
     monkeypatch.setattr(publisher, "BUNDLE_SHA256", hashlib.sha256(bundle).hexdigest())
     monkeypatch.setattr(publisher, "parameter", lambda name: bundle)
+    monkeypatch.setattr(publisher, "write_owner_configuration", lambda *args: None)
     monkeypatch.setattr(publisher, "check_public", lambda build: len(build))
     original_command = publisher.command
     calls = []
@@ -110,7 +118,7 @@ def test_origin_receipt_with_an_empty_retained_inventory(tmp_path, preview, monk
     for key, value in {
         "RELEASE_TAG": publisher.BASELINE_TAG,
         "RUNNER_TEMP": str(tmp_path),
-        "CORE_COMMIT": "c" * 40,
+        "CORE_TAG": "v0.13.0",
         "GITHUB_STEP_SUMMARY": str(tmp_path / "summary"),
     }.items():
         monkeypatch.setenv(key, value)

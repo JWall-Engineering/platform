@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.21.0](https://github.com/JWall-Engineering/platform/compare/v0.20.0...v0.21.0) (2026-12-06)
+
+
+### Features
+
+* **config:** switch the document mirror writer to core ([#147](https://github.com/JWall-Engineering/platform/issues/147)) ([23a2d73](https://github.com/JWall-Engineering/platform/commit/23a2d73b2816c6749451949db6fddc746298999a))
+
 ## [0.20.0](https://github.com/JWall-Engineering/platform/compare/v0.19.2...v0.20.0) (2026-12-05)
 
 

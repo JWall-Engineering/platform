@@ -20,13 +20,13 @@ def publish(approval, work, checkout):
     source = os.environ["SOURCE_SHA"]
     repository = f"https://github.com/{os.environ['GITHUB_REPOSITORY']}"
     command = shared["command"]
-    actual = command("git", "-C", checkout, "rev-parse", "HEAD").decode().strip()
-    if (
-        actual != source
-        or approval["source_commit"] != source
-        or approval["repository"] != repository
-    ):
+    if approval["source_commit"] != source or approval["repository"] != repository:
         raise ValueError("caller repository or source commit differs from the approval")
+    caller = os.environ["GITHUB_SHA"]
+    command("git", "-C", checkout, "merge-base", "--is-ancestor", source, caller)
+    project_hcl = command("git", "-C", checkout, "show", f"{caller}:jaws.hcl")
+    if project_hcl != approval["project_hcl"].encode("utf-8"):
+        raise ValueError("caller project declaration differs from the approval")
 
     plan_bytes = zlib.decompress(base64.b64decode(approval["plan_zlib"], validate=True))
     plan_digest = hashlib.sha256(plan_bytes).hexdigest()
@@ -49,7 +49,7 @@ def publish(approval, work, checkout):
     shared["write_owner_configuration"](work, approval["owner_files_zlib"])
     cli = shared["install_core"](work, approval["core_tag"], approval["core_archive_sha256"])
     project = work / "project.hcl"
-    project.write_text(approval["project_hcl"], encoding="utf-8")
+    project.write_bytes(project_hcl)
     plan_file = work / "plan.json"
     plan_file.write_bytes(plan_bytes)
     binding_file = work / "binding.json"

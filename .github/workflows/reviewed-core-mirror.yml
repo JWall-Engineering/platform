@@ -1,0 +1,72 @@
+name: Reviewed Core mirror publisher
+
+on:
+  workflow_call:
+    inputs:
+      role-arn:
+        description: Scoped AWS writer role
+        required: true
+        type: string
+      approval-parameter:
+        description: SecureString parameter holding the reviewed mirror plan
+        required: true
+        type: string
+      approval-version:
+        description: Immutable approval parameter version
+        required: true
+        type: string
+      source-sha:
+        description: Exact source commit to mirror
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: reviewed-core-mirror-${{ github.repository_id }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      APPROVAL_PARAMETER: ${{ inputs.approval-parameter }}
+      APPROVAL_VERSION: ${{ inputs.approval-version }}
+      SOURCE_SHA: ${{ inputs.source-sha }}
+    steps:
+      - name: Verify the requested source and approval version
+        run: |
+          [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ && "$APPROVAL_VERSION" =~ ^[1-9][0-9]*$ ]]
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: JWall-Engineering/platform
+          ref: ${{ job.workflow_sha }}
+          path: hub
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.github/scripts/reviewed_core_mirror.py
+            /.github/scripts/reviewed_core_site_publisher.py
+            /.github/scripts/site_publisher_inputs.py
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          sparse-checkout-cone-mode: false
+          sparse-checkout: /jaws.hcl
+          path: mirror-source
+          persist-credentials: false
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ inputs.role-arn }}
+          aws-region: us-east-1
+          role-session-name: core-mirror-${{ github.run_id }}-${{ github.run_attempt }}
+          role-duration-seconds: 900
+          mask-aws-account-id: true
+      - name: Verify the protected approval and apply its saved plan
+        run: python3 -I hub/.github/scripts/reviewed_core_mirror.py

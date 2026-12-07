@@ -16,6 +16,8 @@ from urllib.request import Request, urlopen
 ROOT = "/jwall/core/cs-survival-guide"
 BUNDLE = f"{ROOT}/publisher:2"
 BUNDLE_SHA256 = "78bba992081e925e7ddf808ffa59850af9f503269ff08c07d5c54ef99c680ab8"
+MANAGED_BUNDLE = f"{ROOT}/publisher-managed:1"
+MANAGED_BUNDLE_SHA256 = "feb77e5876910b9b4a05d6f6be7b0c9b4e03f5f5e63cd7df00df0bcafb12051e"
 BASELINE_TAG = "v0.15.4"
 SITE_URL = "https://survival-guide.jwall.engineering/"
 REPO_URL = "https://github.com/jwallace145/cs-survival-guide"
@@ -103,6 +105,10 @@ def check_public(build):
 
 def main():
     tag = os.environ["RELEASE_TAG"]
+    check_only = os.environ.get("CHECK_ONLY") == "true"
+    if check_only and tag != BASELINE_TAG:
+        print("Only the release baseline can be verified in read-only mode.", file=sys.stderr)
+        return 1
     command("git", "check-ref-format", f"refs/tags/{tag}")
     runner = Path(os.environ["RUNNER_TEMP"])
     os.umask(0o077)
@@ -110,16 +116,22 @@ def main():
         work = Path(private)
         stage = "load the platform configuration"
         try:
-            bundle = parameter(BUNDLE)
-            if hashlib.sha256(bundle).hexdigest() != BUNDLE_SHA256:
+            managed = os.environ.get("MANAGED_HOSTING") == "true"
+            bundle_name, expected_digest = (
+                (MANAGED_BUNDLE, MANAGED_BUNDLE_SHA256) if managed else (BUNDLE, BUNDLE_SHA256)
+            )
+            bundle = parameter(bundle_name)
+            if hashlib.sha256(bundle).hexdigest() != expected_digest:
                 raise ValueError("bundle digest mismatch")
             config = json.loads(bundle)
             platform = work / "platform.hcl"
             binding = work / "binding.json"
-            write_owner_configuration(work, config["platform_files_zlib"])
+            write_owner_configuration(work, config["platform_files_zlib"], inline=managed)
             binding.write_text(json.dumps(config["binding"]))
             if config["binding"]["url"] != SITE_URL:
                 raise ValueError("unexpected site URL")
+            if bool(config["binding"].get("managed_hosting")) != managed:
+                raise ValueError("hosting binding mode differs")
             plan_path = work / "plan.json"
             cli = runner / "jaws-core"
             args = (
@@ -146,6 +158,12 @@ def main():
             digest = hashlib.sha256(plan_path.read_bytes()).hexdigest()
             # Print only the opaque digest. An operator keeps the changed release's plan locally.
             print(f"Verified plan SHA-256 {digest}", flush=True)
+            if check_only:
+                stage = "verify the public home page and Reference pages"
+                pages = check_public(plan["build"])
+                print(f"Verified read-only rehearsal for {len(plan['build'])} unchanged files.")
+                print(f"Verified {pages} public pages on the existing hostname.")
+                return 0
             stage = "publish the approved plan and verify the origin"
             receipt = command(cli, "publish", *args).decode()
             count = re.search(r": (\d+) file\(s\) changed in this invocation$", receipt, re.M)

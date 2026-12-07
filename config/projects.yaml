@@ -47,13 +47,6 @@ projects:
         repository: cs-survival-guide
         repository_id: "1402607832"
         domain: survival-guide.jwall.engineering
-      guitar-knowledge-base:
-        description: A guitar theory and study knowledge base, built with Zensical
-        type: site
-        production_publisher: core
-        repository: guitar-knowledge-base
-        repository_id: "1418340665"
-        domain: guitar.jwall.engineering
 
   Braveheart-Chess:
     owner_id: "356866252"

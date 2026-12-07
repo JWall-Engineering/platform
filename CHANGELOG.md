@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.21.1](https://github.com/JWall-Engineering/platform/compare/v0.21.0...v0.21.1) (2026-12-06)
+
+
+### Bug Fixes
+
+* **workflows:** fetch private mirror blobs before credential cleanup ([#149](https://github.com/JWall-Engineering/platform/issues/149)) ([c2a0e09](https://github.com/JWall-Engineering/platform/commit/c2a0e0999b13d3617bfcc6b48ba57888d358c94b))
+
 ## [0.21.0](https://github.com/JWall-Engineering/platform/compare/v0.20.0...v0.21.0) (2026-12-06)
 
 

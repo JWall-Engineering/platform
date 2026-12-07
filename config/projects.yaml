@@ -37,17 +37,6 @@
 #   databricks         a Databricks project's workspace settings
 
 projects:
-  jwallace145:
-    owner_id: "35950238"
-    projects:
-      cs-survival-guide:
-        description: A field guide to computer science fundamentals
-        type: site
-        production_publisher: core
-        repository: cs-survival-guide
-        repository_id: "1402607832"
-        domain: survival-guide.jwall.engineering
-
   Braveheart-Chess:
     owner_id: "356866252"
     projects:

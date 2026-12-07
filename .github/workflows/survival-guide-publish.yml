@@ -7,6 +7,14 @@ on:
         description: Release built by this Guide run
         required: true
         type: string
+      check-only:
+        description: Verify the unchanged release baseline without publishing.
+        type: boolean
+        default: false
+      managed:
+        description: Use the protected managed hosting binding and its Core release.
+        type: boolean
+        default: false
 
 permissions: {}
 
@@ -19,10 +27,15 @@ jobs:
       contents: read
       id-token: write
     env:
-      CORE_TAG: v0.13.0
-      CORE_SHA256: cbbeca8bdf7ae0a6fa9c4118cd58dd2c461d35df4d9efb285e54bc281293e2be
+      CORE_TAG: ${{ inputs.managed && 'v0.18.0' || 'v0.13.0' }}
+      CORE_SHA256: ${{ inputs.managed && 'fbae7740b35eddcced4e61d092de3fc558f12a00c096502719f3898d5c655b9d' || 'cbbeca8bdf7ae0a6fa9c4118cd58dd2c461d35df4d9efb285e54bc281293e2be' }}
+      CHECK_ONLY: ${{ inputs.check-only }}
+      MANAGED_HOSTING: ${{ inputs.managed }}
       RELEASE_TAG: ${{ inputs.tag }}
       AWS_REGION: us-east-1
+    defaults:
+      run:
+        shell: bash
     steps:
       - name: Check release caller and immutable pins
         id: release
@@ -38,6 +51,9 @@ jobs:
           [[ $GITHUB_EVENT_NAME == push || $GITHUB_EVENT_NAME == workflow_dispatch ]]
           [[ $GITHUB_REF == refs/heads/main ]]
           git check-ref-format "refs/tags/$RELEASE_TAG"
+          if [[ $CHECK_ONLY == true ]]; then
+            [[ $GITHUB_EVENT_NAME == workflow_dispatch && $RELEASE_TAG == v0.15.4 ]]
+          fi
           if [[ $RELEASE_TAG == v0.15.4 ]]; then echo "baseline=true" >> "$GITHUB_OUTPUT"; fi
           [[ $CORE_SHA256 =~ ^[a-f0-9]{64}$ && $HUB_COMMIT =~ ^[a-f0-9]{40}$ ]]
 
@@ -84,7 +100,7 @@ jobs:
           echo "::add-mask::$role"
           echo "PUBLISHER_ROLE_ARN=$role" >> "$GITHUB_ENV"
           state_arn="arn:aws:s3:::jaws-site-ownership-$account/survival-guide/publisher.json"
-          # Baseline origin access is read-only. Only the private record can be written.
+          # Baseline origin access is read-only. Rehearsals also deny record writes.
           policy=$(python3 -I hub/.github/scripts/site_publisher_inputs.py "$state_arn" "${CHECK_ONLY:-false}")
           echo "::add-mask::$policy"
           echo "BASELINE_SESSION_POLICY=$policy" >> "$GITHUB_ENV"

@@ -105,21 +105,37 @@ def test_changed_release_reconstitutes_exact_reviewed_plan_and_rejects_drift(
             publisher.approved_plan(tag, preview, "")
 
 
-def test_origin_receipt_with_an_empty_retained_inventory(tmp_path, preview, monkeypatch):
+@pytest.mark.parametrize("managed, check_only", [(False, False), (True, False), (True, True)])
+def test_origin_receipt_with_an_empty_retained_inventory(
+    tmp_path, preview, monkeypatch, capsys, managed, check_only
+):
     plan = json.loads(preview.read_bytes())
     plan["before"]["other"] = None  # Core serializes a nil retained-key slice as JSON null.
     raw = json.dumps(plan).encode()
     baseline = hashlib.sha256(publisher.command("jq", "-cS", ".build", preview)).hexdigest()
+    binding = {"url": publisher.SITE_URL}
+    if managed:
+        binding["managed_hosting"] = "e" * 32
     bundle = json.dumps(
         {
             "platform_files_zlib": "",
-            "binding": {"url": publisher.SITE_URL},
+            "binding": binding,
             "build_sha256": baseline,
         }
     ).encode()
-    monkeypatch.setattr(publisher, "BUNDLE_SHA256", hashlib.sha256(bundle).hexdigest())
-    monkeypatch.setattr(publisher, "parameter", lambda name: bundle)
-    monkeypatch.setattr(publisher, "write_owner_configuration", lambda *args: None)
+    bundle_name = publisher.MANAGED_BUNDLE if managed else publisher.BUNDLE
+    digest_var = "MANAGED_BUNDLE_SHA256" if managed else "BUNDLE_SHA256"
+    monkeypatch.setattr(publisher, digest_var, hashlib.sha256(bundle).hexdigest())
+
+    def parameter(name):
+        assert name == bundle_name
+        return bundle
+
+    def load_configuration(work, encoded, *, inline):
+        assert inline == managed
+
+    monkeypatch.setattr(publisher, "parameter", parameter)
+    monkeypatch.setattr(publisher, "write_owner_configuration", load_configuration)
     monkeypatch.setattr(publisher, "check_public", lambda build: len(build))
     original_command = publisher.command
     calls = []
@@ -137,11 +153,18 @@ def test_origin_receipt_with_an_empty_retained_inventory(tmp_path, preview, monk
     for key, value in {
         "RELEASE_TAG": publisher.BASELINE_TAG,
         "RUNNER_TEMP": str(tmp_path),
-        "CORE_TAG": "v0.13.0",
+        "CORE_TAG": "v0.18.0" if managed else "v0.13.0",
+        "MANAGED_HOSTING": str(managed).lower(),
+        "CHECK_ONLY": str(check_only).lower(),
         "GITHUB_STEP_SUMMARY": str(tmp_path / "summary"),
     }.items():
         monkeypatch.setenv(key, value)
     assert publisher.main() == 0
+    if check_only:
+        assert calls == ["preview"]
+        assert "Verified read-only rehearsal for 1 unchanged files" in capsys.readouterr().out
+        assert not (tmp_path / "summary").exists()
+        return
     assert calls == ["preview", "publish"]
     summary = (tmp_path / "summary").read_text()
     assert "0 retained keys" in summary

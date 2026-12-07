@@ -133,7 +133,7 @@ def main():
             config = json.loads(bundle)
             platform = work / "platform.hcl"
             binding = work / "binding.json"
-            write_owner_configuration(work, config["platform_files_zlib"])
+            write_owner_configuration(work, config["platform_files_zlib"], inline=managed)
             binding.write_text(json.dumps(config["binding"]))
             if config["binding"]["url"] != SITE_URL:
                 raise ValueError("unexpected site URL")

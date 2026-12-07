@@ -17,6 +17,8 @@ from urllib.request import Request, urlopen
 ROOT = "/jwall/core/guitar-knowledge-base"
 BUNDLE = f"{ROOT}/publisher:2"
 BUNDLE_SHA256 = "ad1b033cf9cbc4cb71a5797581259820e88cd74c471a5c2b0d70d7062eea783f"
+MANAGED_BUNDLE = f"{ROOT}/publisher-managed:1"
+MANAGED_BUNDLE_SHA256 = "600dbde6af0607b7b3bf1dce5bb289facaedfcf208800ed5d021f075c2adc2ca"
 BASELINE_TAG = "v0.5.2"
 SITE_URL = "https://guitar.jwall.engineering/"
 REPO_URL = "https://github.com/jwallace145/guitar-knowledge-base"
@@ -121,8 +123,12 @@ def main():
         work = Path(private)
         stage = "load the platform configuration"
         try:
-            bundle = parameter(BUNDLE)
-            if hashlib.sha256(bundle).hexdigest() != BUNDLE_SHA256:
+            managed = os.environ.get("MANAGED_HOSTING") == "true"
+            bundle_name, bundle_sha256 = (
+                (MANAGED_BUNDLE, MANAGED_BUNDLE_SHA256) if managed else (BUNDLE, BUNDLE_SHA256)
+            )
+            bundle = parameter(bundle_name)
+            if hashlib.sha256(bundle).hexdigest() != bundle_sha256:
                 raise ValueError("bundle digest mismatch")
             config = json.loads(bundle)
             platform = work / "platform.hcl"
@@ -131,6 +137,8 @@ def main():
             binding.write_text(json.dumps(config["binding"]))
             if config["binding"]["url"] != SITE_URL:
                 raise ValueError("unexpected site URL")
+            if bool(config["binding"].get("managed_hosting")) != managed:
+                raise ValueError("hosting binding mode differs")
             plan_path = work / "plan.json"
             cli = runner / "jaws-core"
             args = (

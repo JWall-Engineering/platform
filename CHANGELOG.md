@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.21.3](https://github.com/JWall-Engineering/platform/compare/v0.21.2...v0.21.3) (2026-12-07)
+
+
+### Bug Fixes
+
+* **config:** move survival guide hosting to managed core ([#154](https://github.com/JWall-Engineering/platform/issues/154)) ([b2c0f3d](https://github.com/JWall-Engineering/platform/commit/b2c0f3d695e6d623c3344fd12882fbb5fa662e6b))
+
 ## [0.21.2](https://github.com/JWall-Engineering/platform/compare/v0.21.1...v0.21.2) (2026-12-07)
 
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.21.4](https://github.com/JWall-Engineering/platform/compare/v0.21.3...v0.21.4) (2026-12-12)
+
+
+### Bug Fixes
+
+* **config:** remove stale v1 access for the retired braveheart bot ([#158](https://github.com/JWall-Engineering/platform/issues/158)) ([3fed393](https://github.com/JWall-Engineering/platform/commit/3fed393b47597fc76de626001d341186ff9e1692))
+
 ## [0.21.3](https://github.com/JWall-Engineering/platform/compare/v0.21.2...v0.21.3) (2026-12-07)
 
 

@@ -53,14 +53,6 @@ projects:
         instance_types: [c8a.xlarge, c8a.8xlarge, c8a.16xlarge]
         task_profiles: [cpu, sprt, match]
         # max_run_cost_usd: 80 # optional per-project override of tasks.max_run_cost_usd
-      braveheart-bot:
-        description: Braveheart's Lichess bot, playing a pinned release of the engine
-        type: bot
-        repository: braveheart-lichess-bot
-        repository_id: "1459279608"
-        # A container image and a lichess-bot only, running a pinned release of
-        # the engine's repository. No task runner and no datasets, so nothing to
-        # allow here.
       braveheart-selfplay:
         description: Braveheart's self-play dataset and the datagen and relabel pipeline that grows it
         type: research

@@ -23,8 +23,8 @@ jobs:
       contents: read
       id-token: write
     env:
-      CORE_TAG: v0.13.0
-      CORE_SHA256: cbbeca8bdf7ae0a6fa9c4118cd58dd2c461d35df4d9efb285e54bc281293e2be
+      CORE_TAG: v0.24.0
+      CORE_SHA256: 45634e9c3c9512ce750f12b6bd1e32cfcafa9b67957e541302799b1466609d57
       RELEASE_TAG: ${{ inputs.tag }}
       CHECK_ONLY: ${{ inputs.check-only }}
       AWS_REGION: us-east-1

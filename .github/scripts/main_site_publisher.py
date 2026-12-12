@@ -15,8 +15,8 @@ from urllib.parse import quote
 from urllib.request import Request, urlopen
 
 ROOT = "/jwall/core/main-site"
-BUNDLE = f"{ROOT}/publisher:4"
-BUNDLE_SHA256 = "554c5b78d2dea231bdd74735b66b2308df648a601c6a7243cb368da326e7b825"
+BUNDLE = f"{ROOT}/publisher:5"
+BUNDLE_SHA256 = "cf97e4c690aebd22d4ac595866de4064131a61563bb9b3573c6f263b627eaefd"
 BASELINE_TAG = "v1.32.2"
 SITE_URL = "https://jwall.engineering/"
 REPO_URL = "https://github.com/JWall-Engineering/site"
@@ -124,7 +124,7 @@ def main():
             config = json.loads(bundle)
             platform = work / "platform.hcl"
             binding = work / "binding.json"
-            write_owner_configuration(work, config["platform_files_zlib"])
+            write_owner_configuration(work, config["platform_files_zlib"], inline=True)
             binding.write_text(json.dumps(config["binding"]))
             if config["binding"]["url"] != SITE_URL:
                 raise ValueError("unexpected site URL")

@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.22.0](https://github.com/JWall-Engineering/platform/compare/v0.21.4...v0.22.0) (2026-12-13)
+
+
+### Features
+
+* **config:** retire shared account contact defaults ([13e74b1](https://github.com/JWall-Engineering/platform/commit/13e74b1894bc367ebaf61fc0fdfb36986bca6cd8))
+
 ## [0.21.4](https://github.com/JWall-Engineering/platform/compare/v0.21.3...v0.21.4) (2026-12-12)
 
 

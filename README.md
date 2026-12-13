@@ -107,6 +107,14 @@ A project runs on the platform through the hub's copies of Jaws's workflows, in 
 - **Secrets go by name.** `secrets: inherit` stops at an organization's edge, and the hub passes every secret on to Jaws by name, so a project names each one too.
 - **The check names gain a level:** `<project job> / <hub job> / <Jaws's job>`, and a site's read `<project job> / <hub job> / jwall …`, such as `plan / plan / jwall plan`, `preview / preview / jwall preview deploy` and `deploy / deploy / jwall release`. A mirror's read `plan / plan / jwall mirror plan` and `sync / sync / jwall mirror sync`, and a private site's `deploy / deploy / jwall private-site deploy`. The hub's job is its caller's one job: `plan`, `preview`, `deploy`, `release-please`, `task`, `release` or `sync`. A project that switches updates its required checks to the longer names.
 
+### Core publisher inputs
+
+Site callers select their reviewed declaration from `.jaws/project.hcl` or the historical root path and upload its exact bytes as a single flat `project.hcl` in the separate `project` artifact. Keep the `site` artifact limited to built content. Never include the configuration directory. The reviewed mirror reads exactly one regular `.jaws/jaws.hcl` or root `jaws.hcl` from the caller commit. It checks the approved bytes independently of the approved source commit, whose content paths remain repository-relative.
+
+Only a protected bundle supplies the owner files. The reader accepts a complete historical or current registry map under one prefix, either the root or `.jaws/`. Inline publishers still require only the owner entry. The reader restores the private working layout before calling Core with explicit paths. Changing a file-map key changes the bundle digest. Retain the exact prior bundles and approvals for recovery.
+
+Qualify the new hub commit and its exact workflow trust before moving a mirror caller or issuing a differently packaged approval. Review each new parameter version, digest and saved plan separately. Restore the matched caller, workflow SHA, Core pin and approved inputs together for recovery. V1 YAML and the workflows on `live` retain their existing paths.
+
 ### Survival Guide releases with Core
 
 The Guide calls `survival-guide-publish.yml` at a reviewed hub commit. Its release workflow on `main` passes the tag and uploads two artifacts in the same run: `site` contains the tagged build, and `project` contains the caller revision’s `project.hcl`. In the Guide’s `prod` environment, the hub derives its dedicated role ARN from the production account in the pinned hub configuration. The role trusts this workflow at the pinned hub commit and the Guide’s immutable repository identity.

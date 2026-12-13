@@ -101,7 +101,7 @@ jobs:
           persist-credentials: false
       # setup-uv publishes no major-version tag, so it is pinned to a release;
       # Dependabot bumps it.
-      - uses: astral-sh/setup-uv@v10.4.0
+      - uses: astral-sh/setup-uv@v10.4.2
       - run: uv sync --project .jaws-tool --locked
       - name: Format, lint and test
         run: |

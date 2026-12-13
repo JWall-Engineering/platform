@@ -34,6 +34,11 @@ monitoring:
         databricks: 50
       # total: left out, so it is the providers' sum, 300
     anomaly_floor_usd: 2
+    guardrails:                                           # AWS-side alerts and checks (jaws#355): they work while the node is off
+      emails: []                                          # OWNER: the address(es) AWS sends budget and anomaly alerts to (at least one)
+      daily_usd: 60                                       # a daily budget; no day in the last two months passed $60 (busiest $45)
+      # budgets, anomaly_detection, task_sweep and unaccounted_instances default to on;
+      # sustained_vcpus stays off to start
   slack:
     channels:
       platform: /jaws/monitoring/slack/platform

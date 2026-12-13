@@ -16,6 +16,35 @@ from runpy import run_path
 shared = run_path(str(Path(__file__).with_name("reviewed_core_site_publisher.py")))
 
 
+def caller_declaration(checkout, caller):
+    """Read one reviewed mirror declaration from the caller tree, never the worktree."""
+    command = shared["command"]
+
+    def entries(*paths):
+        tree = command("git", "-C", checkout, "ls-tree", "-z", caller, "--", *paths)
+        return [row.split(b"\t", 1) for row in tree.split(b"\0") if row]
+
+    candidates = []
+    for metadata, path in entries(".jaws", "jaws.hcl", "project.hcl"):
+        if path == b".jaws":
+            if not metadata.startswith(b"040000 tree "):
+                raise ValueError("invalid caller configuration directory")
+            candidates.extend(entries(".jaws/jaws.hcl", ".jaws/project.hcl"))
+        else:
+            candidates.append((metadata, path))
+    if len(candidates) != 1:
+        raise ValueError("expected a single caller declaration")
+    metadata, path = candidates[0]
+    mode, kind, oid = metadata.split()
+    if (
+        path not in (b"jaws.hcl", b".jaws/jaws.hcl")
+        or kind != b"blob"
+        or mode not in (b"100644", b"100755")
+    ):
+        raise ValueError("expected a regular mirror declaration")
+    return command("git", "-C", checkout, "cat-file", "blob", oid)
+
+
 def publish(approval, work, checkout):
     source = os.environ["SOURCE_SHA"]
     repository = f"https://github.com/{os.environ['GITHUB_REPOSITORY']}"
@@ -24,7 +53,7 @@ def publish(approval, work, checkout):
         raise ValueError("caller repository or source commit differs from the approval")
     caller = os.environ["GITHUB_SHA"]
     command("git", "-C", checkout, "merge-base", "--is-ancestor", source, caller)
-    project_hcl = command("git", "-C", checkout, "show", f"{caller}:jaws.hcl")
+    project_hcl = caller_declaration(checkout, caller)
     if project_hcl != approval["project_hcl"].encode("utf-8"):
         raise ValueError("caller project declaration differs from the approval")
 

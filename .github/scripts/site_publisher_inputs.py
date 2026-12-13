@@ -28,25 +28,43 @@ def baseline_policy(state_arn, check_only):
     return {"Version": "2012-10-17", "Statement": statements}
 
 
+# An owner bundle is a closed file map. Never extract arbitrary paths or merge layouts.
+COMMON = {"accounts", "identities", "organizations", "pipelines", "sites"}
+LEGACY = COMMON | {"onboarding", "resource_types"}
+CURRENT = COMMON | {"applications", "environments", "infrastructure"}
+
+
+def unique_files(pairs):
+    files = dict(pairs)
+    if len(files) != len(pairs):
+        raise ValueError("duplicate owner file")
+    return files
+
+
 def write_owner_configuration(work, encoded, *, inline=False):
-    files = json.loads(zlib.decompress(base64.b64decode(encoded, validate=True)))
-    paths = {"platform.hcl"}
-    if not inline:
-        paths.update({
-            "registries/accounts.hcl",
-            "registries/identities.hcl",
-            "registries/onboarding.hcl",
-            "registries/organizations.hcl",
-            "registries/pipelines.hcl",
-            "registries/resource_types.hcl",
-            "registries/sites.hcl",
-        })
-    if files.keys() != paths:
+    decoder = zlib.decompressobj()
+    raw = decoder.decompress(base64.b64decode(encoded, validate=True))
+    if not decoder.eof or decoder.unused_data:
+        raise ValueError("invalid owner archive")
+    files = json.loads(raw, object_pairs_hook=unique_files)
+    if not isinstance(files, dict) or not all(isinstance(text, str) for text in files.values()):
+        raise ValueError("expected owner file contents")
+
+    # Keep the explicit Core path in the private workspace stable for old binaries.
+    prefix = ".jaws/" if ".jaws/platform.hcl" in files else ""
+    profiles = [set()] if inline else [LEGACY, CURRENT]
+    for registries in profiles:
+        paths = {"platform.hcl", *(f"registries/{name}.hcl" for name in registries)}
+        if files.keys() == {prefix + path for path in paths}:
+            break
+    else:
         raise ValueError("unexpected owner files")
+
     if not inline:
         (work / "registries").mkdir()
-    for name, contents in files.items():
-        (work / name).write_text(contents, encoding="utf-8")
+    for path in sorted(paths):
+        with (work / path).open("xb") as target:
+            target.write(files[prefix + path].encode("utf-8"))
 
 
 if __name__ == "__main__":

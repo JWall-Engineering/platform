@@ -43,34 +43,6 @@
 
 aws:
   primary: JWall-Engineering/production
-  contacts:
-    billing:
-      name: James Wallace
-      title: Owner
-      email: billing@jwall.engineering
-      phone: "+1-317-900-3114"
-    security:
-      name: James Wallace
-      title: Owner
-      email: security@jwall.engineering
-      phone: "+1-317-900-3114"
-    operations:
-      name: James Wallace
-      title: Owner
-      email: operations@jwall.engineering
-      phone: "+1-317-900-3114"
-  primary_contact:
-    full_name: James Wallace
-    company_name: JWall Engineering LLC
-    website_url: https://jwall.engineering
-    address:
-      line1: 180 Madison St
-      line2: Unit 215
-      city: Denver
-      state_or_region: CO
-      postal_code: "80206"
-      country_code: US
-    phone: "+1-317-900-3114"
   access:
     roles:
       administrator:
